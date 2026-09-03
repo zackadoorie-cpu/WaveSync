@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>WaveSync.Wpf</RootNamespace>
+
+    <!-- Project & Author Metadata -->
+    <Authors>Indal Singh</Authors>
+    <Company>Indal Singh</Company>
+    <Product>WaveSync</Product>
+    <Title>WaveSync — One Sound. Every Speaker.</Title>
+    <Description>Real-time multi-speaker audio synchronization for Windows.</Description>
+    <Copyright>Copyright © 2026 Indal Singh</Copyright>
+    <Version>1.0.0</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <EmbeddedResource Include="..\AudioEngine\build\bin\WaveSyncEngine.dll" Link="WaveSyncEngine.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\App\Interop\*.cs" />
+    <Compile Include="..\App\Models\*.cs" />
+    <Compile Include="..\App\Services\*.cs" />
+  </ItemGroup>
+</Project>

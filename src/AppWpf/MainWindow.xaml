@@ -1,0 +1,418 @@
+<Window x:Class="WaveSync.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WaveSync — One Sound. Every Speaker."
+        Icon="app.ico"
+        Height="620" Width="800"
+        MinHeight="500" MinWidth="650"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F1117"
+        Foreground="White"
+        FontFamily="Segoe UI Variable, Segoe UI, sans-serif"
+        Loaded="OnWindowLoaded">
+
+    <Window.Resources>
+        <!-- Custom Modern Slider -->
+        <Style x:Key="ModernSliderThumb" TargetType="Thumb">
+            <Setter Property="SnapsToDevicePixels" Value="true"/>
+            <Setter Property="OverridesDefaultStyle" Value="true"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid>
+                            <Ellipse Fill="#00E5FF" Stroke="#FFFFFF" StrokeThickness="2">
+                                <Ellipse.Effect>
+                                    <DropShadowEffect BlurRadius="6" ShadowDepth="0" Color="#00E5FF" Opacity="0.6"/>
+                                </Ellipse.Effect>
+                            </Ellipse>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModernSlider" TargetType="Slider">
+            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#00E5FF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <!-- Track Background -->
+                            <Border Height="6" CornerRadius="3" Background="#232938"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Height="6" CornerRadius="3,0,0,3" Background="#00E5FF"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource ModernSliderThumb}"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Height="6" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Custom Modern Delay Slider (Purple Accent) -->
+        <Style x:Key="ModernDelaySliderThumb" TargetType="Thumb">
+            <Setter Property="SnapsToDevicePixels" Value="true"/>
+            <Setter Property="OverridesDefaultStyle" Value="true"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid>
+                            <Ellipse Fill="#B388FF" Stroke="#FFFFFF" StrokeThickness="1.5">
+                                <Ellipse.Effect>
+                                    <DropShadowEffect BlurRadius="6" ShadowDepth="0" Color="#B388FF" Opacity="0.7"/>
+                                </Ellipse.Effect>
+                            </Ellipse>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModernDelaySlider" TargetType="Slider">
+            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#B388FF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <Border Height="5" CornerRadius="2.5" Background="#232938"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Height="5" CornerRadius="2.5,0,0,2.5" Background="#7C4DFF"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource ModernDelaySliderThumb}"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate>
+                                                <Border Height="5" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Checkbox -->
+        <Style x:Key="ModernCheckBox" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Box" Width="22" Height="22" CornerRadius="6"
+                                Background="#1A1F2C" BorderBrush="#343E54" BorderThickness="1.5">
+                            <Path x:Name="CheckMark" Data="M 3 8 L 7 12 L 14 4" Stroke="White" StrokeThickness="2.2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="#00E5FF"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#00E5FF"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="CheckMark" Property="Stroke" Value="#0B0D13"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#00E5FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Secondary Button (Clean Dark Hover, No Washed-out Blue!) -->
+        <Style x:Key="ModernSecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#1A202E"/>
+            <Setter Property="Foreground" Value="#D0DBE8"/>
+            <Setter Property="BorderBrush" Value="#2A354A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#252F44"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#00E5FF"/>
+                                <Setter Property="Foreground" Value="#00E5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#151A26"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#00B4D8"/>
+                                <Setter Property="Foreground" Value="#00B4D8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Action Button -->
+        <Style x:Key="ModernActionButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="12">
+                            <Border.Effect>
+                                <DropShadowEffect x:Name="Glow" BlurRadius="16" ShadowDepth="0" Color="#00E5FF" Opacity="0.35"/>
+                            </Border.Effect>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="28,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Brand Logo & Title -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="48" Height="48" CornerRadius="24" Margin="0,0,14,0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#00E5FF" Offset="0"/>
+                            <GradientStop Color="#7C4DFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="12" ShadowDepth="0" Color="#00E5FF" Opacity="0.4"/>
+                    </Border.Effect>
+                    <TextBlock Text="〰" FontSize="26" Foreground="White" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-4,0,0"/>
+                </Border>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="WaveSync" FontSize="24" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="One Sound. Every Speaker." FontSize="12" Foreground="#8E9AA8" Margin="0,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Refresh Button -->
+            <Button Grid.Column="2" Name="RefreshBtn" Click="OnRefreshClick"
+                    Style="{StaticResource ModernSecondaryButton}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="🔄" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Refresh Devices" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Status Banner -->
+        <Border Grid.Row="1" Background="#141824" BorderBrush="#202636" BorderThickness="1"
+                CornerRadius="10" Padding="16,12" Margin="0,0,0,18">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse Name="StatusDot" Width="10" Height="10" Fill="#00E5FF" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Ellipse.Effect>
+                        <DropShadowEffect BlurRadius="8" ShadowDepth="0" Color="#00E5FF" Opacity="0.8"/>
+                    </Ellipse.Effect>
+                </Ellipse>
+                <TextBlock Grid.Column="1" Name="StatusText" Text="Ready — Select output devices and click Start"
+                           FontSize="13" Foreground="#B0BED0" FontWeight="Medium" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Devices List -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,0,18">
+            <ItemsControl Name="DevicesList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#161B26" CornerRadius="12" Padding="18,14" Margin="0,0,0,12"
+                                BorderBrush="#232A3B" BorderThickness="1">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="BorderBrush" Value="#00E5FF"/>
+                                            <Setter Property="Background" Value="#1A202E"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="270"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Checkbox -->
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}"
+                                          Style="{StaticResource ModernCheckBox}"
+                                          VerticalAlignment="Center" Margin="0,0,14,0"
+                                          Click="OnDeviceSelectionChanged"/>
+
+                                <!-- Device Type Icon -->
+                                <Border Grid.Column="1" Width="36" Height="36" CornerRadius="18"
+                                        Background="#202638" Margin="0,0,14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DeviceIcon}" FontSize="16"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+
+                                <!-- Device Name & Info -->
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="White"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#7A869A" Margin="0,3,0,0"/>
+                                </StackPanel>
+
+                                <!-- Badge -->
+                                <Border Grid.Column="3" Background="{Binding BadgeBackground}" CornerRadius="12"
+                                        Padding="12,4" Margin="10,0,18,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{Binding BadgeForeground}"/>
+                                </Border>
+
+                                <!-- Audio Controls: Volume & Sync Delay -->
+                                <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                    <!-- Volume Slider Row -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="20"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="46"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="🔊" FontSize="11" Foreground="#7A869A" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource ModernSlider}" Minimum="0" Maximum="100"
+                                                Value="{Binding VolumePercent}" ValueChanged="OnVolumeChanged"
+                                                VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat={}{0:0}%}"
+                                                   FontSize="12" FontWeight="SemiBold" Foreground="#00E5FF"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <!-- Millisecond Delay Slider Row -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="20"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="54"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="⏱" FontSize="11" Foreground="#7A869A" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource ModernDelaySlider}" Minimum="0" Maximum="500"
+                                                Value="{Binding DelayMs}" ValueChanged="OnDelayChanged"
+                                                VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding DelayMs, StringFormat={}{0:0} ms}"
+                                                   FontSize="11" FontWeight="SemiBold" Foreground="#B388FF"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Master Start/Stop Button -->
+        <Button Grid.Row="3" Name="ActionBtn" Click="OnActionClick"
+                Style="{StaticResource ModernActionButton}"
+                Margin="0,0,0,14">
+            <Button.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#7C4DFF" Offset="0"/>
+                    <GradientStop Color="#00E5FF" Offset="1"/>
+                </LinearGradientBrush>
+            </Button.Background>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Name="ActionBtnIcon" Text="▶" FontSize="14" Margin="0,0,10,0" Foreground="White" VerticalAlignment="Center"/>
+                <TextBlock Name="ActionBtnText" Text="Start Multi-Output" FontSize="15"
+                           FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Button>
+
+        <!-- Live Telemetry & Author Footer -->
+        <Border Grid.Row="4" Background="#11141D" BorderBrush="#1C212E" BorderThickness="1"
+                CornerRadius="8" Padding="14,8">
+            <Grid>
+                <TextBlock Name="TelemetryText" Text="Frames: 0  •  Sample Rate: 48,000 Hz  •  Active Outputs: 0  •  Underruns: 0"
+                           FontSize="11" Foreground="#5E6B7E" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock Text="Created by Indal Singh • Open Source"
+                           FontSize="11" Foreground="#4E5D73" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

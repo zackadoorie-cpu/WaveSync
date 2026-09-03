@@ -1,0 +1,61 @@
+# WaveSync Audio Engine — C++ WASAPI Library
+cmake_minimum_required(VERSION 3.20)
+project(WaveSyncEngine VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# ── Sources ─────────────────────────────────────────────────
+set(ENGINE_SOURCES
+    src/api.cpp
+    src/core/engine.cpp
+    src/devices/device_manager.cpp
+    src/devices/notification_client.cpp
+    src/capture/loopback_capture.cpp
+    src/output/output_device.cpp
+    src/buffer/ring_buffer.cpp
+)
+
+# ── Shared Library ──────────────────────────────────────────
+add_library(WaveSyncEngine SHARED ${ENGINE_SOURCES})
+
+target_include_directories(WaveSyncEngine
+    PUBLIC  include
+    PRIVATE src
+)
+
+target_compile_definitions(WaveSyncEngine PRIVATE WAVESYNC_EXPORTS)
+
+# ── Windows Libraries (WASAPI / Core Audio) ─────────────────
+target_link_libraries(WaveSyncEngine PRIVATE
+    ole32           # COM runtime
+    uuid            # COM interface IIDs
+    winmm           # Multimedia timers
+    avrt            # Real-time thread priority
+    ksuser          # Audio format GUIDs
+)
+
+# ── Compiler Warnings ───────────────────────────────────────
+if(MSVC)
+    target_compile_options(WaveSyncEngine PRIVATE /W4 /WX-)
+else()
+    target_compile_options(WaveSyncEngine PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_options(WaveSyncEngine PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
+
+# ── Output ──────────────────────────────────────────────────
+set_target_properties(WaveSyncEngine PROPERTIES
+    PREFIX ""
+    OUTPUT_NAME "WaveSyncEngine"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+)
+
+# ── Install ─────────────────────────────────────────────────
+install(TARGETS WaveSyncEngine
+    RUNTIME DESTINATION bin
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib
+)
+install(FILES include/wavesync_engine.h DESTINATION include)

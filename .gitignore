@@ -1,0 +1,73 @@
+# ============================================================
+# WaveSync .gitignore
+# C# / .NET + C++ / CMake + Visual Studio
+# ============================================================
+
+# --- Build outputs ---
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+out/
+publish/
+
+# --- Visual Studio ---
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.aps
+
+# --- .NET ---
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# --- CMake ---
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+!src/AudioEngine/CMakeLists.txt
+
+# --- C++ and Binaries ---
+*.o
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+*.so
+*.dylib
+
+# --- Distribution output (uploaded to GitHub Releases) ---
+dist/
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# --- User-specific ---
+*.log
+*.tmp
