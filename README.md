@@ -31,24 +31,18 @@
   - Prevents feedback loops by automatically streaming directly to secondary outputs while letting Windows route natively to the default endpoint.
 - 📦 **Standard Windows Installer & Uninstaller**:
   - Full Windows setup wizard (`WaveSync-Setup-v1.0.0.exe`) that installs to Program Files, creates Desktop/Start Menu shortcuts, and registers in Windows Settings Apps with a clean uninstaller.
-- 🚀 **100% Portable Executable Option**:
-  - Also available as a standalone zero-install `.exe` (`WaveSync.exe`).
 
 ---
 
-## 📥 Installation & Usage (For End Users)
+## 📥 Download & Installation (For End Users)
 
-You do **not** need to install runtimes or open a terminal.
+You do **not** need to install runtimes, dependencies, or open a terminal.
 
-### Option 1: Official Windows Installer (Recommended)
-1. Download and run [`WaveSync-Setup-v1.0.0.exe`](dist/installer/WaveSync-Setup-v1.0.0.exe).
-2. Follow the setup wizard — it creates **Start Menu** and **Desktop** shortcuts.
-3. Launch **WaveSync** directly from your Windows Start Menu!
-4. **To Uninstall**: Go to **Windows Settings > Apps > Installed apps** or click **Uninstall WaveSync** in your Start Menu. Everything is removed cleanly.
-
-### Option 2: Portable Executable (No Installation)
-1. Download [`WaveSync.exe`](dist/WaveSync.exe).
-2. Double-click and run immediately from any folder or USB drive.
+### 💿 Official Windows Installer
+1. Download **[`WaveSync-Setup-v1.0.0.exe`](dist/installer/WaveSync-Setup-v1.0.0.exe)** directly from this repository or from [Releases](https://github.com/Indal-Singh/WaveSync/releases).
+2. Double-click and follow the setup wizard — it creates **Start Menu** and **Desktop** shortcuts.
+3. Launch **WaveSync** directly like any native Windows application!
+4. **To Uninstall**: Go to **Windows Settings > Apps > Installed apps** or click **Uninstall WaveSync** in your Start Menu. Everything is removed cleanly with zero leftover files.
 
 ---
 
@@ -117,9 +111,10 @@ cd WaveSync
 ```
 WaveSync/
 ├── dist/
-│   ├── WaveSync.exe          # Portable standalone GUI executable
-│   ├── WaveSyncEngine.dll    # Compiled WASAPI C++ audio engine
-│   └── app.ico               # High-res application icon
+│   ├── installer/
+│   │   └── WaveSync-Setup-v1.0.0.exe # Official Windows Setup Installer
+│   ├── WaveSyncEngine.dll            # Compiled WASAPI C++ audio engine
+│   └── app.ico                       # High-res application icon
 ├── src/
 │   ├── AudioEngine/          # C++ WASAPI Real-Time Audio Engine
 │   │   ├── include/          # C API Exports (wavesync_engine.h)

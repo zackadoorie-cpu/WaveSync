@@ -52,9 +52,9 @@ Makefile
 *.so
 *.dylib
 
-# --- ALLOW RELEASE PREBUILT EXECUTABLES VIA GIT LFS ---
+# --- ALLOW INSTALLER & ENGINE VIA GIT LFS (EXCLUDE 164MB STANDALONE EXE) ---
+dist/WaveSync.exe
 !dist/
-!dist/WaveSync.exe
 !dist/WaveSyncEngine.dll
 !dist/app.ico
 !dist/installer/
