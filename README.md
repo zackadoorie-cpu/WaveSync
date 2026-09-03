@@ -1,8 +1,9 @@
 # WaveSync — One Sound. Every Speaker. 🎵
 
-[![Author](https://img.shields.io/badge/Author-Indal%20Singh-00E5FF?style=for-the-badge)](https://github.com/indalsingh)
+[![Author](https://img.shields.io/badge/Author-Indal%20Singh-00E5FF?style=for-the-badge)](https://github.com/Indal-Singh)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7C4DFF?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue?style=for-the-badge)](https://microsoft.com/windows)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-success?style=for-the-badge)](https://github.com/Indal-Singh/WaveSync/releases)
 [![Audio](https://img.shields.io/badge/Engine-WASAPI%20C%2B%2B%20%7C%20WPF%20.NET%209-brightgreen?style=for-the-badge)](#architecture)
 
 > **The missing macOS "Multi-Output Device" feature, natively built for Windows.**  
@@ -99,14 +100,14 @@ You do **not** need to install runtimes or open a terminal.
 ### 1-Click Build
 Clone the repository and build the entire engine and GUI:
 ```powershell
-git clone https://github.com/indalsingh/WaveSync.git
+git clone https://github.com/Indal-Singh/WaveSync.git
 cd WaveSync
 .\scripts\build.ps1
 ```
 
 ### Launch the GUI
 ```powershell
-.\run.ps1 -Gui
+.\run.ps1
 ```
 
 ---
@@ -116,7 +117,7 @@ cd WaveSync
 ```
 WaveSync/
 ├── dist/
-│   ├── WaveSync.exe      # Portable standalone GUI executable
+│   ├── WaveSync.exe          # Portable standalone GUI executable
 │   ├── WaveSyncEngine.dll    # Compiled WASAPI C++ audio engine
 │   └── app.ico               # High-res application icon
 ├── src/
@@ -136,7 +137,8 @@ WaveSync/
 │       ├── Interop/          # P/Invoke declarations & dynamic DLL extractor
 │       └── Services/         # Audio engine service wrapper
 ├── scripts/
-│   └── build.ps1             # Automated build pipeline
+│   ├── build.ps1             # Automated build pipeline
+│   └── build_installer.ps1   # Inno Setup Windows installer generator
 ├── LICENSE                   # Open Source MIT License
 └── README.md                 # Documentation
 ```
@@ -146,8 +148,9 @@ WaveSync/
 ## 👤 Author
 
 **Indal Singh**  
-- GitHub: [@indalsingh](https://github.com/indalsingh)
-- Project: [WaveSync](https://github.com/indalsingh/WaveSync)
+- GitHub: [@Indal-Singh](https://github.com/Indal-Singh)  
+- Project Repository: [https://github.com/Indal-Singh/WaveSync](https://github.com/Indal-Singh/WaveSync)  
+- Latest Releases: [https://github.com/Indal-Singh/WaveSync/releases](https://github.com/Indal-Singh/WaveSync/releases)
 
 ---
 

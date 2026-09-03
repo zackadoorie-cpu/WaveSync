@@ -52,8 +52,13 @@ Makefile
 *.so
 *.dylib
 
-# --- Distribution output (uploaded to GitHub Releases) ---
-dist/
+# --- ALLOW RELEASE PREBUILT EXECUTABLES VIA GIT LFS ---
+!dist/
+!dist/WaveSync.exe
+!dist/WaveSyncEngine.dll
+!dist/app.ico
+!dist/installer/
+!dist/installer/*.exe
 
 # --- IDE ---
 .idea/
