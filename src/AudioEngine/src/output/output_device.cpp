@@ -7,6 +7,13 @@
 #include <algorithm>
 #include <cstring>
 
+#ifndef AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+#define AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM 0x80000000
+#endif
+#ifndef AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY
+#define AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY 0x08000000
+#endif
+
 namespace wavesync {
 
 OutputDevice::OutputDevice() = default;
@@ -22,62 +29,107 @@ HRESULT OutputDevice::initialize(
     uint32_t capture_sample_rate
 ) {
     if (!device) return E_POINTER;
+    if (capture_channels == 0 || capture_sample_rate == 0) return E_INVALIDARG;
 
     device_id_ = device_id;
 
-    // Activate IAudioClient
-    HRESULT hr = device->Activate(
-        __uuidof(IAudioClient),
-        CLSCTX_ALL,
-        nullptr,
-        reinterpret_cast<void**>(&audio_client_)
-    );
+    auto activate_client = [&]() -> HRESULT {
+        if (audio_client_) {
+            audio_client_->Release();
+            audio_client_ = nullptr;
+        }
+        return device->Activate(
+            __uuidof(IAudioClient),
+            CLSCTX_ALL,
+            nullptr,
+            reinterpret_cast<void**>(&audio_client_)
+        );
+    };
+
+    HRESULT hr = activate_client();
     if (FAILED(hr) || !audio_client_) return hr;
 
-    // Get the device's native mix format
-    WAVEFORMATEX* mix_format = nullptr;
-    hr = audio_client_->GetMixFormat(&mix_format);
-    if (FAILED(hr) || !mix_format) return hr;
+    // Normalize to the capture pipeline format (float32). WASAPI converts to the
+    // device mix format via AUTOCONVERTPCM so every output shares one layout.
+    sample_rate_ = capture_sample_rate;
+    channels_ = capture_channels;
+    bits_per_sample_ = 32;
+    is_float_ = true;
 
-    sample_rate_ = mix_format->nSamplesPerSec;
-    channels_ = mix_format->nChannels;
-    bits_per_sample_ = mix_format->wBitsPerSample;
+    WAVEFORMATEX desired{};
+    desired.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
+    desired.nChannels = static_cast<WORD>(channels_);
+    desired.nSamplesPerSec = sample_rate_;
+    desired.wBitsPerSample = 32;
+    desired.nBlockAlign = static_cast<WORD>(channels_ * sizeof(float));
+    desired.nAvgBytesPerSec = sample_rate_ * desired.nBlockAlign;
+    desired.cbSize = 0;
 
-    // Determine sample representation
-    is_float_ = false;
-    if (mix_format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
-        is_float_ = true;
-    } else if (mix_format->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
-        auto* ex = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(mix_format);
-        if (ex->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT) {
-            is_float_ = true;
-        }
-    }
-
-    // Dedicated ring buffer: 1 second capacity, 50ms pre-roll cushion (e.g. 2400 frames at 48kHz)
     uint32_t preroll = (sample_rate_ * 50) / 1000;
     if (preroll < 480) preroll = 480;
     buffer_ = std::make_unique<RingBuffer>(sample_rate_, channels_, preroll);
 
-    // Create event for event-driven rendering
     render_event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!render_event_) {
-        CoTaskMemFree(mix_format);
         return E_FAIL;
     }
 
-    // Initialize audio client in shared mode with event callback (20ms buffer)
     REFERENCE_TIME buffer_duration = 200000; // 20ms in 100ns units
     hr = audio_client_->Initialize(
         AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+        AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
+            AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+            AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
         buffer_duration,
         0,
-        mix_format,
+        &desired,
         nullptr
     );
-    CoTaskMemFree(mix_format);
-    if (FAILED(hr)) return hr;
+
+    // Fallback: recreate client and use device mix format when rates already match
+    if (FAILED(hr)) {
+        WAVEFORMATEX* mix_format = nullptr;
+
+        hr = activate_client();
+        if (FAILED(hr) || !audio_client_) return hr;
+
+        hr = audio_client_->GetMixFormat(&mix_format);
+        if (FAILED(hr) || !mix_format) return hr;
+
+        sample_rate_ = mix_format->nSamplesPerSec;
+        channels_ = mix_format->nChannels;
+        bits_per_sample_ = mix_format->wBitsPerSample;
+
+        is_float_ = false;
+        if (mix_format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
+            is_float_ = true;
+        } else if (mix_format->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
+            auto* ex = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(mix_format);
+            if (ex->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT) {
+                is_float_ = true;
+            }
+        }
+
+        if (channels_ != capture_channels || sample_rate_ != capture_sample_rate) {
+            CoTaskMemFree(mix_format);
+            return AUDCLNT_E_UNSUPPORTED_FORMAT;
+        }
+
+        preroll = (sample_rate_ * 50) / 1000;
+        if (preroll < 480) preroll = 480;
+        buffer_ = std::make_unique<RingBuffer>(sample_rate_, channels_, preroll);
+
+        hr = audio_client_->Initialize(
+            AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+            buffer_duration,
+            0,
+            mix_format,
+            nullptr
+        );
+        CoTaskMemFree(mix_format);
+        if (FAILED(hr)) return hr;
+    }
 
     hr = audio_client_->SetEventHandle(render_event_);
     if (FAILED(hr)) return hr;
@@ -181,6 +233,10 @@ void OutputDevice::write(const float* data, uint32_t frame_count) {
     }
 }
 
+uint64_t OutputDevice::overruns() const {
+    return buffer_ ? buffer_->overruns() : 0;
+}
+
 void OutputDevice::render_thread_func() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
@@ -202,7 +258,6 @@ void OutputDevice::render_thread_func() {
         UINT32 frames_needed = buffer_frames_ - padding;
         if (frames_needed == 0) continue;
 
-        // Try reading from our dedicated jitter buffer
         uint32_t frames_read = buffer_->read(read_buffer.data(), frames_needed);
 
         BYTE* render_data = nullptr;
@@ -210,7 +265,6 @@ void OutputDevice::render_thread_func() {
         if (FAILED(hr)) continue;
 
         if (frames_read == 0) {
-            // Buffering / silence during jitter pre-roll or brief underrun
             render_client_->ReleaseBuffer(frames_needed, AUDCLNT_BUFFERFLAGS_SILENT);
             underruns_.fetch_add(1, std::memory_order_relaxed);
             continue;
@@ -219,7 +273,6 @@ void OutputDevice::render_thread_func() {
         float vol = volume_.load(std::memory_order_relaxed);
 
         if (is_float_) {
-            // Direct 32-bit float rendering
             float* out = reinterpret_cast<float*>(render_data);
             uint32_t copy_samples = frames_read * channels_;
 
@@ -233,14 +286,12 @@ void OutputDevice::render_thread_func() {
                 }
             }
 
-            // Pad remainder with silence if we read fewer frames than needed
             if (frames_read < frames_needed) {
                 uint32_t remain_samples = (frames_needed - frames_read) * channels_;
                 std::memset(out + copy_samples, 0, remain_samples * sizeof(float));
                 underruns_.fetch_add(1, std::memory_order_relaxed);
             }
         } else if (bits_per_sample_ == 16) {
-            // Convert float32 to int16 PCM
             int16_t* out = reinterpret_cast<int16_t*>(render_data);
             uint32_t copy_samples = frames_read * channels_;
 
@@ -256,7 +307,6 @@ void OutputDevice::render_thread_func() {
                 underruns_.fetch_add(1, std::memory_order_relaxed);
             }
         } else {
-            // Fallback: silence for unsupported formats
             std::memset(render_data, 0, frames_needed * channels_ * (bits_per_sample_ / 8));
         }
 

@@ -3,13 +3,14 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace WaveSync.Interop;
 
 /// <summary>
 /// P/Invoke declarations for WaveSyncEngine.dll.
 /// Maps 1:1 to the C API in wavesync_engine.h.
-/// 
+///
 /// IMPORTANT: ViewModels must NOT call these directly.
 /// Use IAudioEngineService instead.
 /// </summary>
@@ -18,47 +19,143 @@ internal static class AudioEngineNative
     private const string DllName = "WaveSyncEngine";
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool SetDllDirectory(string lpPathName);
+    private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
+
+    private const uint LOAD_WITH_ALTERED_SEARCH_PATH = 0x00000008;
+
+    private static readonly object LoadLock = new();
+    private static IntPtr _nativeModule = IntPtr.Zero;
 
     static AudioEngineNative()
     {
+        NativeLibrary.SetDllImportResolver(typeof(AudioEngineNative).Assembly, ResolveNativeLibrary);
         EnsureNativeLibrary();
+    }
+
+    private static IntPtr ResolveNativeLibrary(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+    {
+        if (!libraryName.Equals(DllName, StringComparison.OrdinalIgnoreCase) &&
+            !libraryName.Equals(DllName + ".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            return IntPtr.Zero;
+        }
+
+        EnsureNativeLibrary();
+        return _nativeModule;
     }
 
     private static void EnsureNativeLibrary()
     {
-        try
+        lock (LoadLock)
         {
-            string localDll = Path.Combine(AppContext.BaseDirectory, "WaveSyncEngine.dll");
-            if (File.Exists(localDll))
+            if (_nativeModule != IntPtr.Zero)
             {
                 return;
             }
 
-            string targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSync");
-            Directory.CreateDirectory(targetDir);
-            string targetPath = Path.Combine(targetDir, "WaveSyncEngine.dll");
-
-            var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
-            var resourceNames = assembly.GetManifestResourceNames();
-            string? match = resourceNames.FirstOrDefault(n => n.EndsWith("WaveSyncEngine.dll", StringComparison.OrdinalIgnoreCase));
-            
-            if (match != null)
+            string? dllPath = ResolveEngineDllPath();
+            if (dllPath == null || !File.Exists(dllPath))
             {
-                using var stream = assembly.GetManifestResourceStream(match);
-                if (stream != null)
-                {
-                    using var fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                    stream.CopyTo(fs);
-                }
+                return;
             }
+
+            _nativeModule = LoadLibraryEx(dllPath, IntPtr.Zero, LOAD_WITH_ALTERED_SEARCH_PATH);
+        }
+    }
+
+    /// <summary>
+    /// Prefer the DLL next to the app. Only extract the embedded copy when missing,
+    /// always overwrite from the embedded resource (never trust a pre-planted file alone),
+    /// and load via absolute path — never SetDllDirectory on a writable folder.
+    /// </summary>
+    private static string? ResolveEngineDllPath()
+    {
+        string baseDir = AppContext.BaseDirectory;
+        string localDll = Path.Combine(baseDir, "WaveSyncEngine.dll");
+
+        byte[]? embedded = ReadEmbeddedDll();
+        if (embedded != null)
+        {
+            // Prefer writing beside the executable when possible (portable / install dir).
+            if (TryWriteVerified(localDll, embedded))
+            {
+                return localDll;
+            }
+
+            // Program Files may be read-only for standard users — use a private per-user cache
+            // that is always refreshed from the embedded payload and verified by SHA-256.
+            string cacheDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WaveSync",
+                "native");
+            Directory.CreateDirectory(cacheDir);
+            string cacheDll = Path.Combine(cacheDir, "WaveSyncEngine.dll");
+            if (TryWriteVerified(cacheDll, embedded))
+            {
+                return cacheDll;
+            }
+        }
+
+        return File.Exists(localDll) ? localDll : null;
+    }
+
+    private static byte[]? ReadEmbeddedDll()
+    {
+        try
+        {
+            var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+            string? match = assembly.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("WaveSyncEngine.dll", StringComparison.OrdinalIgnoreCase));
+            if (match == null) return null;
+
+            using var stream = assembly.GetManifestResourceStream(match);
+            if (stream == null) return null;
+
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryWriteVerified(string targetPath, byte[] payload)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string expectedHash = Convert.ToHexString(SHA256.HashData(payload));
 
             if (File.Exists(targetPath))
             {
-                SetDllDirectory(targetDir);
+                byte[] existing = File.ReadAllBytes(targetPath);
+                string existingHash = Convert.ToHexString(SHA256.HashData(existing));
+                if (existingHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
+
+            string tempPath = targetPath + ".tmp";
+            File.WriteAllBytes(tempPath, payload);
+            File.Copy(tempPath, targetPath, overwrite: true);
+            File.Delete(tempPath);
+
+            byte[] written = File.ReadAllBytes(targetPath);
+            string writtenHash = Convert.ToHexString(SHA256.HashData(written));
+            return writtenHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase);
         }
-        catch { }
+        catch
+        {
+            return false;
+        }
     }
 
     // ── Lifecycle ──────────────────────────────────────────
@@ -88,22 +185,22 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_refresh_devices", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int RefreshDevices(nint engine);
 
-    [DllImport(DllName, EntryPoint = "wavesync_add_output", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    internal static extern int AddOutput(nint engine, string deviceId);
+    [DllImport(DllName, EntryPoint = "wavesync_add_output", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int AddOutput(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId);
 
-    [DllImport(DllName, EntryPoint = "wavesync_remove_output", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    internal static extern int RemoveOutput(nint engine, string deviceId);
+    [DllImport(DllName, EntryPoint = "wavesync_remove_output", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int RemoveOutput(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId);
 
     // ── Per-Device Controls ────────────────────────────────
 
-    [DllImport(DllName, EntryPoint = "wavesync_set_volume", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    internal static extern int SetVolume(nint engine, string deviceId, float volume);
+    [DllImport(DllName, EntryPoint = "wavesync_set_volume", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int SetVolume(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, float volume);
 
-    [DllImport(DllName, EntryPoint = "wavesync_set_device_delay", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    internal static extern int SetDelay(nint engine, string deviceId, uint delayMs);
+    [DllImport(DllName, EntryPoint = "wavesync_set_device_delay", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int SetDelay(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, uint delayMs);
 
-    [DllImport(DllName, EntryPoint = "wavesync_get_device_delay", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    internal static extern int GetDelay(nint engine, string deviceId, out uint delayMs);
+    [DllImport(DllName, EntryPoint = "wavesync_get_device_delay", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int GetDelay(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, out uint delayMs);
 
     // ── Status ─────────────────────────────────────────────
 
@@ -114,7 +211,7 @@ internal static class AudioEngineNative
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void NativeDeviceEventCallback(
-        [MarshalAs(UnmanagedType.LPStr)] string deviceId,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId,
         int eventType
     );
 

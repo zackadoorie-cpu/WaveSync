@@ -21,11 +21,38 @@ public partial class MainWindow : Window
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
+    // Icon-matched palette
+    private static readonly Brush ActionStartBrush = CreateActionGradient();
+    private static readonly SolidColorBrush DangerBrush = Freeze(Color.FromRgb(0xC4, 0x4B, 0x4B));
+    private static readonly SolidColorBrush IdleDotBrush = Freeze(Color.FromRgb(0x3E, 0x92, 0xE6));
+    private static readonly SolidColorBrush ActiveDotBrush = Freeze(Color.FromRgb(0x78, 0x35, 0xF3));
+    private static readonly SolidColorBrush MutedTextBrush = Freeze(Color.FromRgb(0x8B, 0x93, 0xB0));
+    private static readonly SolidColorBrush ActiveTextBrush = Freeze(Color.FromRgb(0xD4, 0xC4, 0xFF));
+
     private readonly AudioEngineService _service;
     private readonly DispatcherTimer _telemetryTimer;
     private readonly TrayIconManager _trayManager;
-    private bool _isExiting = false;
+    private bool _isExiting;
+
     public ObservableCollection<DeviceItem> Devices { get; } = [];
+
+    private static SolidColorBrush Freeze(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    private static Brush CreateActionGradient()
+    {
+        var brush = new LinearGradientBrush(
+            Color.FromRgb(0x5B, 0x19, 0xE2),
+            Color.FromRgb(0x3E, 0x92, 0xE6),
+            new Point(0, 0),
+            new Point(1, 0));
+        brush.Freeze();
+        return brush;
+    }
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
@@ -46,22 +73,49 @@ public partial class MainWindow : Window
         _service = new AudioEngineService();
         _trayManager = new TrayIconManager(this);
 
-        _service.DeviceEventOccurred += (id, eventType) =>
-        {
-            Dispatcher.Invoke(() =>
-            {
-                StatusText.Text = $"⚡ [Hardware Event] {eventType} — Device: {id}";
-                LoadDevices();
-            });
-        };
-
         _telemetryTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(500)
         };
         _telemetryTimer.Tick += OnTelemetryTick;
 
+        _service.DeviceEventOccurred += (id, eventType) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                bool wasRunning = _service.IsRunning;
+                StatusText.Text = $"Device change: {eventType}";
+                LoadDevices();
+
+                if (wasRunning && !_service.IsRunning)
+                {
+                    SetIdleUi("Stopped — could not follow the new default device.");
+                }
+            });
+        };
+
         LoadDevices();
+    }
+
+    private void SetIdleUi(string status)
+    {
+        _telemetryTimer.Stop();
+        ActionBtnText.Text = "Start multi-output";
+        ActionBtn.Background = ActionStartBrush;
+        StatusDot.Fill = IdleDotBrush;
+        StatusText.Text = status;
+        StatusText.Foreground = MutedTextBrush;
+        TelemetryText.Text = "Idle";
+        _trayManager.UpdateSyncState(false);
+    }
+
+    private void SetActiveUi()
+    {
+        ActionBtnText.Text = "Stop multi-output";
+        ActionBtn.Background = DangerBrush;
+        StatusDot.Fill = ActiveDotBrush;
+        StatusText.Text = "Streaming to selected devices.";
+        StatusText.Foreground = ActiveTextBrush;
     }
 
     private void LoadDevices()
@@ -71,7 +125,6 @@ public partial class MainWindow : Window
             _service.RefreshDevices();
             var list = _service.GetDevices();
 
-            // Preserve selection, volume, and delay if previously present
             var prevDevices = Devices.ToDictionary(d => d.Id, d => (d.IsSelected, d.VolumePercent, d.DelayMs));
 
             Devices.Clear();
@@ -97,23 +150,23 @@ public partial class MainWindow : Window
 
             if (!_service.IsRunning)
             {
-                StatusText.Text = $"Ready — {Devices.Count} devices available. Select devices and click Start.";
+                StatusText.Text = Devices.Count == 0
+                    ? "No playback devices found."
+                    : $"{Devices.Count} devices — select and start.";
+                StatusText.Foreground = MutedTextBrush;
             }
         }
         catch (Exception ex)
         {
             StatusText.Text = $"Error: {ex.Message}";
+            StatusText.Foreground = DangerBrush;
         }
     }
 
-    private void OnRefreshClick(object sender, RoutedEventArgs e)
-    {
-        LoadDevices();
-    }
+    private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
 
     private void OnDeviceSelectionChanged(object sender, RoutedEventArgs e)
     {
-        // If already running, add/remove from engine
         if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
             if (item.IsSelected)
@@ -131,23 +184,17 @@ public partial class MainWindow : Window
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
-            if (_service.IsRunning)
-            {
-                _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
-            }
+            _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
         }
     }
 
     private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
-            if (_service.IsRunning)
-            {
-                _service.SetDelay(item.Id, (uint)Math.Round(e.NewValue));
-            }
+            _service.SetDelay(item.Id, (uint)Math.Round(e.NewValue));
         }
     }
 
@@ -160,7 +207,7 @@ public partial class MainWindow : Window
                 var selected = Devices.Where(d => d.IsSelected).ToList();
                 if (selected.Count == 0)
                 {
-                    MessageBox.Show("Please select at least one device to play through.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("Select at least one device.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -173,57 +220,32 @@ public partial class MainWindow : Window
 
                 _service.Start();
                 _telemetryTimer.Start();
-
-                ActionBtnIcon.Text = "⏹";
-                ActionBtnText.Text = "Stop Multi-Output";
-                ActionBtn.Background = new SolidColorBrush(Color.FromRgb(229, 57, 53)); // Red
-                StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0, 230, 118)); // Green
-                StatusText.Text = "Active — Audio is streaming simultaneously to all selected speakers!";
-                StatusText.Foreground = new SolidColorBrush(Color.FromRgb(0, 230, 118));
+                SetActiveUi();
             }
             else
             {
                 _service.Stop();
-                _telemetryTimer.Stop();
-
-                ActionBtnIcon.Text = "▶";
-                ActionBtnText.Text = "Start Multi-Output";
-                ActionBtn.Background = new LinearGradientBrush(
-                    Color.FromRgb(124, 77, 255),
-                    Color.FromRgb(0, 229, 255),
-                    new Point(0, 0),
-                    new Point(1, 0)
-                );
-                StatusDot.Fill = new SolidColorBrush(Color.FromRgb(0, 229, 255)); // Cyan
-                StatusText.Text = "Stopped — Ready to start.";
-                StatusText.Foreground = new SolidColorBrush(Color.FromRgb(176, 190, 208));
-                TelemetryText.Text = "Frames: 0  •  Sample Rate: 48,000 Hz  •  Active Outputs: 0  •  Underruns: 0";
+                SetIdleUi("Stopped.");
             }
 
             _trayManager.UpdateSyncState(_service.IsRunning);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed: {ex.Message}", "WaveSync Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "WaveSync", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     public void ToggleSync()
     {
-        Dispatcher.Invoke(() =>
-        {
-            OnActionClick(this, new RoutedEventArgs());
-        });
+        Dispatcher.Invoke(() => OnActionClick(this, new RoutedEventArgs()));
     }
 
     public void ExitApplication()
     {
         _isExiting = true;
         _telemetryTimer.Stop();
-        if (_service.IsRunning)
-        {
-            _service.Stop();
-        }
+        if (_service.IsRunning) _service.Stop();
         _service.Dispose();
         _trayManager.Dispose();
         Close();
@@ -247,17 +269,15 @@ public partial class MainWindow : Window
         if (_service.IsRunning)
         {
             var st = _service.GetStatus();
-            TelemetryText.Text = $"Frames: {st.FramesCaptured:N0}  •  Sample Rate: {st.CaptureSampleRate:N0} Hz  •  Active Outputs: {st.OutputCount}  •  Underruns: {st.BufferUnderruns}";
+            TelemetryText.Text =
+                $"{st.FramesCaptured:N0} frames  ·  {st.CaptureSampleRate:N0} Hz  ·  {st.OutputCount} outputs  ·  {st.BufferUnderruns} underruns";
         }
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _telemetryTimer.Stop();
-        if (_service.IsRunning)
-        {
-            _service.Stop();
-        }
+        if (_service.IsRunning) _service.Stop();
         _service.Dispose();
         _trayManager.Dispose();
         base.OnClosed(e);
@@ -268,37 +288,23 @@ public class DeviceItem : INotifyPropertyChanged
 {
     private bool _isSelected;
     private double _volumePercent = 100;
+    private double _delayMs;
 
     public required string Id { get; set; }
     public required string Name { get; set; }
     public bool IsDefault { get; set; }
 
-    public string Subtitle => IsDefault ? "Windows Default Playback Endpoint" : "Secondary Endpoint";
+    public string RoleLabel => IsDefault ? "Default playback" : "Secondary output";
 
-    public string DeviceIcon
-    {
-        get
-        {
-            string lower = Name.ToLowerInvariant();
-            if (lower.Contains("bud") || lower.Contains("headphone") || lower.Contains("earphone") || lower.Contains("airpod") || lower.Contains("aura"))
-                return "🎧";
-            if (lower.Contains("speaker") || lower.Contains("realtek"))
-                return "🔊";
-            if (lower.Contains("cam") || lower.Contains("voice") || lower.Contains("mic"))
-                return "🎙";
-            return "📻";
-        }
-    }
-
-    public string BadgeText => IsDefault ? "Default Source" : "WaveSync Synced";
+    public string BadgeText => IsDefault ? "Default" : "Synced";
 
     public Brush BadgeBackground => IsDefault
-        ? new SolidColorBrush(Color.FromArgb(40, 0, 230, 118))
-        : new SolidColorBrush(Color.FromArgb(40, 0, 229, 255));
+        ? new SolidColorBrush(Color.FromArgb(40, 0x3E, 0x92, 0xE6))
+        : new SolidColorBrush(Color.FromArgb(40, 0x78, 0x35, 0xF3));
 
     public Brush BadgeForeground => IsDefault
-        ? new SolidColorBrush(Color.FromRgb(0, 230, 118))
-        : new SolidColorBrush(Color.FromRgb(0, 229, 255));
+        ? new SolidColorBrush(Color.FromRgb(0x3E, 0x92, 0xE6))
+        : new SolidColorBrush(Color.FromRgb(0x9B, 0x6C, 0xFF));
 
     public bool IsSelected
     {
@@ -326,7 +332,6 @@ public class DeviceItem : INotifyPropertyChanged
         }
     }
 
-    private double _delayMs = 0;
     public double DelayMs
     {
         get => _delayMs;

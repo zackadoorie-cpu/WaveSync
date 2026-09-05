@@ -1,11 +1,17 @@
 ; WaveSync Windows Installer Script
 ; Inno Setup 6.x
 ; Author: Indal Singh
+;
+; Version is passed from build_installer.ps1 (/DMyAppVersion=x.y.z).
+; Fallback below is used only when compiling the .iss directly.
+
+#ifndef MyAppVersion
+  #define MyAppVersion "1.1.0"
+#endif
 
 #define MyAppName "WaveSync"
-#define MyAppVersion "1.0.0"
 #define MyAppPublisher "Indal Singh"
-#define MyAppURL "https://github.com/indal-singh/WaveSync"
+#define MyAppURL "https://github.com/Indal-Singh/WaveSync"
 #define MyAppExeName "WaveSync.exe"
 
 [Setup]
@@ -32,6 +38,10 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} — One Sound. Every Speaker.
 CloseApplications=yes
 RestartApplications=no
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoProductName={#MyAppName}
+VersionInfoProductVersion={#MyAppVersion}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

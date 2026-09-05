@@ -5,6 +5,7 @@
 #include "loopback_capture.h"
 #include <avrt.h>
 #include <vector>
+#include <cstring>
 
 namespace wavesync {
 
@@ -22,7 +23,6 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
         return hr;
     }
 
-    // Get device enumerator
     IMMDeviceEnumerator* enumerator = nullptr;
     hr = CoCreateInstance(
         __uuidof(MMDeviceEnumerator),
@@ -33,12 +33,10 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
     );
     if (FAILED(hr)) return hr;
 
-    // Get default audio render endpoint (this is what we capture from)
     hr = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device_);
     enumerator->Release();
     if (FAILED(hr) || !device_) return hr;
 
-    // Activate IAudioClient
     hr = device_->Activate(
         __uuidof(IAudioClient),
         CLSCTX_ALL,
@@ -47,7 +45,6 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
     );
     if (FAILED(hr) || !audio_client_) return hr;
 
-    // Get the mix format
     WAVEFORMATEX* mix_format = nullptr;
     hr = audio_client_->GetMixFormat(&mix_format);
     if (FAILED(hr) || !mix_format) return hr;
@@ -55,14 +52,27 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
     sample_rate_ = mix_format->nSamplesPerSec;
     channels_ = mix_format->nChannels;
 
-    // Create event for event-driven capture
+    is_float_ = false;
+    if (mix_format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
+        is_float_ = true;
+    } else if (mix_format->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
+        auto* ex = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(mix_format);
+        if (ex->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT) {
+            is_float_ = true;
+        }
+    }
+
+    if (!is_float_) {
+        CoTaskMemFree(mix_format);
+        return AUDCLNT_E_UNSUPPORTED_FORMAT;
+    }
+
     capture_event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!capture_event_) {
         CoTaskMemFree(mix_format);
         return E_FAIL;
     }
 
-    // Initialize in loopback mode with event callback
     REFERENCE_TIME buffer_duration = 200000; // 20ms
     hr = audio_client_->Initialize(
         AUDCLNT_SHAREMODE_SHARED,
@@ -86,6 +96,9 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
         reinterpret_cast<void**>(&capture_client_)
     );
     if (FAILED(hr)) return hr;
+
+    // Preallocate silence so the RT path never resizes.
+    silence_buffer_.assign(static_cast<size_t>(buffer_frames_) * channels_ * 2, 0.0f);
 
     return S_OK;
 }
@@ -147,8 +160,6 @@ void LoopbackCapture::capture_thread_func() {
     DWORD task_index = 0;
     HANDLE avrt_handle = AvSetMmThreadCharacteristicsW(L"Audio", &task_index);
 
-    std::vector<float> silence_buffer;
-
     while (!should_stop_.load(std::memory_order_acquire)) {
         DWORD wait_result = WaitForSingleObject(capture_event_, 100);
 
@@ -168,18 +179,24 @@ void LoopbackCapture::capture_thread_func() {
 
             if (frames_available > 0 && callback_) {
                 const float* float_data = nullptr;
+                UINT32 frames_to_deliver = frames_available;
 
                 if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
-                    uint32_t samples = frames_available * channels_;
-                    silence_buffer.resize(samples, 0.0f);
-                    float_data = silence_buffer.data();
+                    size_t samples = static_cast<size_t>(frames_available) * channels_;
+                    if (samples > silence_buffer_.size()) {
+                        frames_to_deliver = static_cast<UINT32>(silence_buffer_.size() / channels_);
+                        samples = static_cast<size_t>(frames_to_deliver) * channels_;
+                    }
+                    std::fill_n(silence_buffer_.begin(), samples, 0.0f);
+                    float_data = silence_buffer_.data();
                 } else {
                     float_data = reinterpret_cast<const float*>(data);
                 }
 
-                // Broadcast to all active output devices
-                callback_(float_data, frames_available);
-                frames_captured_.fetch_add(frames_available, std::memory_order_relaxed);
+                if (frames_to_deliver > 0) {
+                    callback_(float_data, frames_to_deliver);
+                    frames_captured_.fetch_add(frames_to_deliver, std::memory_order_relaxed);
+                }
             }
 
             hr = capture_client_->ReleaseBuffer(frames_available);

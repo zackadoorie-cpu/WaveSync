@@ -1,13 +1,11 @@
 /**
  * Engine — Core orchestrator implementation.
- * 
- * Manages the complete audio pipeline lifecycle:
- *   Init → Enumerate → Select Outputs → Start → [Running] → Stop → Destroy
  */
 
 #include "engine.h"
 #include <cstring>
 #include <algorithm>
+#include <cmath>
 
 namespace wavesync {
 
@@ -16,6 +14,65 @@ Engine::Engine() = default;
 Engine::~Engine() {
     stop();
     device_manager_.shutdown();
+}
+
+void Engine::publish_outputs_locked() {
+    auto snap = std::make_shared<OutputDeviceList>();
+    snap->reserve(outputs_.size());
+    for (auto& entry : outputs_) {
+        snap->push_back(entry.device);
+    }
+    published_outputs_.store(std::move(snap), std::memory_order_release);
+}
+
+void Engine::fanout_audio(const float* data, uint32_t frames) {
+    auto snap = published_outputs_.load(std::memory_order_acquire);
+    if (!snap) return;
+    for (auto& device : *snap) {
+        if (device) {
+            device->write(data, frames);
+        }
+    }
+}
+
+WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_t channels, uint32_t rate) {
+    std::wstring default_id = device_manager_.get_default_device_id();
+    if (!default_id.empty() && sel.id == default_id) {
+        return WAVESYNC_OK; // Default plays natively — skip to avoid feedback
+    }
+
+    for (const auto& entry : outputs_) {
+        if (entry.device_id == sel.id) {
+            return WAVESYNC_OK; // Already active
+        }
+    }
+
+    IMMDevice* mm_device = nullptr;
+    HRESULT hr = device_manager_.get_device(sel.id, &mm_device);
+    if (FAILED(hr) || !mm_device) {
+        return WAVESYNC_ERROR_NOT_FOUND;
+    }
+
+    auto output = std::make_shared<OutputDevice>();
+    hr = output->initialize(mm_device, sel.id, channels, rate);
+    mm_device->Release();
+    if (FAILED(hr)) {
+        return (hr == AUDCLNT_E_UNSUPPORTED_FORMAT) ? WAVESYNC_ERROR_FORMAT : WAVESYNC_ERROR_AUDIO_CLIENT;
+    }
+
+    output->set_volume(sel.volume);
+    output->set_delay_ms(sel.delay_ms);
+    hr = output->start();
+    if (FAILED(hr)) {
+        return WAVESYNC_ERROR_AUDIO_CLIENT;
+    }
+
+    OutputEntry entry;
+    entry.device_id = sel.id;
+    entry.device = std::move(output);
+    outputs_.push_back(std::move(entry));
+    publish_outputs_locked();
+    return WAVESYNC_OK;
 }
 
 WaveSyncResult Engine::initialize() {
@@ -32,6 +89,7 @@ WaveSyncResult Engine::initialize() {
         on_device_event(type, id);
     });
 
+    published_outputs_.store(std::make_shared<OutputDeviceList>(), std::memory_order_release);
     initialized_ = true;
     return WAVESYNC_OK;
 }
@@ -43,43 +101,37 @@ WaveSyncResult Engine::start() {
     if (running_.load(std::memory_order_acquire)) return WAVESYNC_ERROR_ALREADY_RUNNING;
 
     if (selected_devices_.empty()) {
-        return WAVESYNC_ERROR_INVALID_ARG; // No output devices selected
+        return WAVESYNC_ERROR_INVALID_ARG;
     }
 
-    // Initialize loopback capture with audio broadcast callback
     capture_ = std::make_unique<LoopbackCapture>();
     HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
-        for (auto& entry : outputs_) {
-            entry.device->write(data, frames);
-        }
+        fanout_audio(data, frames);
     });
     if (FAILED(hr)) {
         capture_.reset();
-        return WAVESYNC_ERROR_AUDIO_CLIENT;
+        return (hr == AUDCLNT_E_UNSUPPORTED_FORMAT) ? WAVESYNC_ERROR_FORMAT : WAVESYNC_ERROR_AUDIO_CLIENT;
     }
 
     uint32_t cap_channels = capture_->channels();
     uint32_t cap_rate = capture_->sample_rate();
     std::wstring default_id = device_manager_.get_default_device_id();
 
-    // Initialize output devices
-    // Note: If a selected device is the default Windows audio endpoint, Windows is ALREADY
-    // playing the audio natively to that endpoint! Re-rendering loopback audio into the default
-    // endpoint causes an acoustic/digital feedback loop that sounds like a repeating stutter.
     outputs_.clear();
+    publish_outputs_locked();
+
     for (const auto& sel : selected_devices_) {
         if (!default_id.empty() && sel.id == default_id) {
-            // Default endpoint already plays the source audio directly — skip re-rendering to prevent feedback loop
             continue;
         }
 
         IMMDevice* mm_device = nullptr;
         hr = device_manager_.get_device(sel.id, &mm_device);
         if (FAILED(hr) || !mm_device) {
-            continue; // Skip unavailable devices
+            continue;
         }
 
-        auto output = std::make_unique<OutputDevice>();
+        auto output = std::make_shared<OutputDevice>();
         hr = output->initialize(mm_device, sel.id, cap_channels, cap_rate);
         mm_device->Release();
 
@@ -93,20 +145,18 @@ WaveSyncResult Engine::start() {
         }
     }
 
-    // Start capture
+    publish_outputs_locked();
+
     hr = capture_->start();
     if (FAILED(hr)) {
         outputs_.clear();
+        publish_outputs_locked();
         capture_.reset();
         return WAVESYNC_ERROR_AUDIO_CLIENT;
     }
 
-    // Start all secondary output devices
     for (auto& entry : outputs_) {
-        hr = entry.device->start();
-        if (FAILED(hr)) {
-            // Log but continue — other outputs may still work
-        }
+        entry.device->start();
     }
 
     running_.store(true, std::memory_order_release);
@@ -117,21 +167,27 @@ WaveSyncResult Engine::stop() {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!running_.load(std::memory_order_acquire)) {
-        return WAVESYNC_OK; // Already stopped, not an error
+        selected_devices_.clear();
+        return WAVESYNC_OK;
     }
 
-    // Stop all outputs first
-    for (auto& entry : outputs_) {
-        entry.device->stop();
-    }
-    outputs_.clear();
-
-    // Stop capture
+    // Drop capture first so fan-out cannot touch devices being stopped.
     if (capture_) {
         capture_->stop();
         capture_.reset();
     }
 
+    auto dying = outputs_;
+    outputs_.clear();
+    publish_outputs_locked();
+
+    for (auto& entry : dying) {
+        if (entry.device) {
+            entry.device->stop();
+        }
+    }
+
+    selected_devices_.clear();
     running_.store(false, std::memory_order_release);
     return WAVESYNC_OK;
 }
@@ -146,11 +202,9 @@ WaveSyncResult Engine::get_devices(WaveSyncDeviceInfo* devices, int32_t capacity
     for (int32_t i = 0; i < count; ++i) {
         const auto& dev = device_list[i];
 
-        // Convert wide strings to UTF-8
         std::string id_utf8 = wide_to_utf8(dev.id);
         std::string name_utf8 = wide_to_utf8(dev.name);
 
-        // Copy to fixed-size C buffers
         std::memset(&devices[i], 0, sizeof(WaveSyncDeviceInfo));
         strncpy(devices[i].id, id_utf8.c_str(), sizeof(devices[i].id) - 1);
         strncpy(devices[i].name, name_utf8.c_str(), sizeof(devices[i].name) - 1);
@@ -177,17 +231,27 @@ WaveSyncResult Engine::add_output(const char* device_id) {
 
     std::wstring wid = utf8_to_wide(device_id);
 
-    // Check if already selected
     for (const auto& sel : selected_devices_) {
-        if (sel.id == wid) return WAVESYNC_OK; // Already added
+        if (sel.id == wid) {
+            if (running_.load(std::memory_order_acquire) && capture_) {
+                SelectedDevice existing = sel;
+                return activate_output_locked(existing, capture_->channels(), capture_->sample_rate());
+            }
+            return WAVESYNC_OK;
+        }
     }
 
-    // Verify device exists
     if (!device_manager_.is_device_available(wid)) {
         return WAVESYNC_ERROR_NOT_FOUND;
     }
 
-    selected_devices_.push_back({wid, 1.0f});
+    SelectedDevice sel{wid, 1.0f, 0};
+    selected_devices_.push_back(sel);
+
+    if (running_.load(std::memory_order_acquire) && capture_) {
+        return activate_output_locked(sel, capture_->channels(), capture_->sample_rate());
+    }
+
     return WAVESYNC_OK;
 }
 
@@ -206,12 +270,15 @@ WaveSyncResult Engine::remove_output(const char* device_id) {
 
     selected_devices_.erase(it);
 
-    // If running, also stop the output device
     auto out_it = std::find_if(outputs_.begin(), outputs_.end(),
         [&wid](const OutputEntry& e) { return e.device_id == wid; });
     if (out_it != outputs_.end()) {
-        out_it->device->stop();
+        auto dying = out_it->device;
         outputs_.erase(out_it);
+        publish_outputs_locked();
+        if (dying) {
+            dying->stop();
+        }
     }
 
     return WAVESYNC_OK;
@@ -219,13 +286,15 @@ WaveSyncResult Engine::remove_output(const char* device_id) {
 
 WaveSyncResult Engine::set_volume(const char* device_id, float volume) {
     if (!device_id) return WAVESYNC_ERROR_INVALID_ARG;
+    if (!std::isfinite(volume)) return WAVESYNC_ERROR_INVALID_ARG;
+
+    volume = std::clamp(volume, 0.0f, 1.0f);
 
     std::lock_guard<std::mutex> lock(mutex_);
 
     std::wstring wid = utf8_to_wide(device_id);
     bool found = false;
 
-    // Update in selected devices list
     for (auto& sel : selected_devices_) {
         if (sel.id == wid) {
             sel.volume = volume;
@@ -234,7 +303,6 @@ WaveSyncResult Engine::set_volume(const char* device_id, float volume) {
         }
     }
 
-    // Also update running output device if present
     OutputDevice* output = find_output(wid);
     if (output) {
         output->set_volume(volume);
@@ -247,12 +315,13 @@ WaveSyncResult Engine::set_volume(const char* device_id, float volume) {
 WaveSyncResult Engine::set_delay(const char* device_id, uint32_t delay_ms) {
     if (!device_id) return WAVESYNC_ERROR_INVALID_ARG;
 
+    delay_ms = std::min(delay_ms, 500u);
+
     std::lock_guard<std::mutex> lock(mutex_);
 
     std::wstring wid = utf8_to_wide(device_id);
     bool found = false;
 
-    // Update in selected devices list
     for (auto& sel : selected_devices_) {
         if (sel.id == wid) {
             sel.delay_ms = delay_ms;
@@ -261,7 +330,6 @@ WaveSyncResult Engine::set_delay(const char* device_id, uint32_t delay_ms) {
         }
     }
 
-    // Also update running output device if present
     OutputDevice* output = find_output(wid);
     if (output) {
         output->set_delay_ms(delay_ms);
@@ -278,14 +346,12 @@ WaveSyncResult Engine::get_delay(const char* device_id, uint32_t* out_delay_ms) 
 
     std::wstring wid = utf8_to_wide(device_id);
 
-    // Check running output
     OutputDevice* output = find_output(wid);
     if (output) {
         *out_delay_ms = output->get_delay_ms();
         return WAVESYNC_OK;
     }
 
-    // Check selected list
     for (const auto& sel : selected_devices_) {
         if (sel.id == wid) {
             *out_delay_ms = sel.delay_ms;
@@ -312,17 +378,17 @@ WaveSyncResult Engine::get_status(WaveSyncEngineStatus* status) {
 
     status->output_count = static_cast<int32_t>(outputs_.size());
 
-    // Sum up underruns and overruns
     uint64_t total_underruns = 0;
+    uint64_t total_overruns = 0;
     for (const auto& entry : outputs_) {
         total_underruns += entry.device->underruns();
+        total_overruns += entry.device->overruns();
     }
     status->buffer_underruns = total_underruns;
+    status->buffer_overruns = total_overruns;
 
     return WAVESYNC_OK;
 }
-
-// ── Utility functions ──────────────────────────────────────────
 
 OutputDevice* Engine::find_output(const std::wstring& device_id) {
     for (auto& entry : outputs_) {
@@ -356,82 +422,80 @@ std::string Engine::wide_to_utf8(const std::wstring& wstr) {
 }
 
 void Engine::on_device_event(DeviceEventType type, const std::wstring& device_id) {
-    std::lock_guard<std::mutex> lock(mutex_);
+    WaveSyncDeviceEventCallback cb = nullptr;
+    std::string utf8_id;
+    int32_t event_code = static_cast<int32_t>(type);
 
-    // 1. Device Removed or State Changed
-    if (type == DeviceEventType::Removed || type == DeviceEventType::StateChanged) {
-        bool is_active = device_manager_.is_device_available(device_id);
-        if (!is_active) {
-            // Disconnected: stop its pipeline safely without affecting other speakers
-            auto it = std::find_if(outputs_.begin(), outputs_.end(),
-                [&device_id](const OutputEntry& e) { return e.device_id == device_id; });
-            if (it != outputs_.end()) {
-                it->device->stop();
-                outputs_.erase(it);
-            }
-        } else if (running_.load(std::memory_order_acquire)) {
-            // Reconnected: check if this device was selected by the user
-            auto sel_it = std::find_if(selected_devices_.begin(), selected_devices_.end(),
-                [&device_id](const SelectedDevice& s) { return s.id == device_id; });
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
 
-            std::wstring default_id = device_manager_.get_default_device_id();
-            if (sel_it != selected_devices_.end() && device_id != default_id) {
-                auto out_it = std::find_if(outputs_.begin(), outputs_.end(),
+        if (type == DeviceEventType::Removed || type == DeviceEventType::StateChanged) {
+            bool is_active = device_manager_.is_device_available(device_id);
+            if (!is_active) {
+                auto it = std::find_if(outputs_.begin(), outputs_.end(),
                     [&device_id](const OutputEntry& e) { return e.device_id == device_id; });
-                if (out_it == outputs_.end() && capture_) {
-                    // Auto-reconnect: re-activate IMMDevice and resume playing
-                    IMMDevice* mm_device = nullptr;
-                    if (SUCCEEDED(device_manager_.get_device(device_id, &mm_device)) && mm_device) {
-                        auto output = std::make_unique<OutputDevice>();
-                        if (SUCCEEDED(output->initialize(mm_device, device_id, capture_->channels(), capture_->sample_rate()))) {
-                            output->set_volume(sel_it->volume);
-                            output->set_delay_ms(sel_it->delay_ms);
-                            if (SUCCEEDED(output->start())) {
-                                OutputEntry entry;
-                                entry.device_id = device_id;
-                                entry.device = std::move(output);
-                                outputs_.push_back(std::move(entry));
-                            }
-                        }
-                        mm_device->Release();
+                if (it != outputs_.end()) {
+                    auto dying = it->device;
+                    outputs_.erase(it);
+                    publish_outputs_locked();
+                    if (dying) {
+                        dying->stop();
+                    }
+                }
+            } else if (running_.load(std::memory_order_acquire) && capture_) {
+                auto sel_it = std::find_if(selected_devices_.begin(), selected_devices_.end(),
+                    [&device_id](const SelectedDevice& s) { return s.id == device_id; });
+
+                if (sel_it != selected_devices_.end()) {
+                    activate_output_locked(*sel_it, capture_->channels(), capture_->sample_rate());
+                }
+            }
+        }
+
+        if (type == DeviceEventType::DefaultChanged) {
+            if (running_.load(std::memory_order_acquire)) {
+                std::wstring new_default = device_manager_.get_default_device_id();
+
+                if (capture_) {
+                    capture_->stop();
+                    capture_.reset();
+                }
+
+                capture_ = std::make_unique<LoopbackCapture>();
+                HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
+                    fanout_audio(data, frames);
+                });
+
+                if (FAILED(hr) || FAILED(capture_->start())) {
+                    capture_.reset();
+                    auto dying = outputs_;
+                    outputs_.clear();
+                    publish_outputs_locked();
+                    for (auto& entry : dying) {
+                        if (entry.device) entry.device->stop();
+                    }
+                    running_.store(false, std::memory_order_release);
+                } else {
+                    // Remove new default from outputs to avoid feedback
+                    auto it = std::find_if(outputs_.begin(), outputs_.end(),
+                        [&new_default](const OutputEntry& e) { return e.device_id == new_default; });
+                    if (it != outputs_.end()) {
+                        auto dying = it->device;
+                        outputs_.erase(it);
+                        publish_outputs_locked();
+                        if (dying) dying->stop();
                     }
                 }
             }
         }
+
+        cb = external_event_callback_;
+        utf8_id = wide_to_utf8(device_id);
     }
 
-    // 2. Default Device Changed (e.g. user plugged in/unplugged headphones)
-    if (type == DeviceEventType::DefaultChanged) {
-        if (running_.load(std::memory_order_acquire) && capture_) {
-            std::wstring new_default = device_manager_.get_default_device_id();
-
-            // Re-point loopback capture to the new default endpoint seamlessly
-            capture_->stop();
-            capture_ = std::make_unique<LoopbackCapture>();
-            HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
-                for (auto& entry : outputs_) {
-                    entry.device->write(data, frames);
-                }
-            });
-            if (SUCCEEDED(hr)) {
-                capture_->start();
-            }
-
-            // Remove new default from outputs_ to avoid feedback loop
-            auto it = std::find_if(outputs_.begin(), outputs_.end(),
-                [&new_default](const OutputEntry& e) { return e.device_id == new_default; });
-            if (it != outputs_.end()) {
-                it->device->stop();
-                outputs_.erase(it);
-            }
-        }
-    }
-
-    // 3. Notify external C ABI subscriber (C# UI / CLI)
-    if (external_event_callback_) {
-        std::string utf8_id = wide_to_utf8(device_id);
-        int32_t event_code = static_cast<int32_t>(type);
-        external_event_callback_(utf8_id.c_str(), event_code);
+    // Never call into managed code while holding mutex_ (deadlock with UI).
+    if (cb) {
+        cb(utf8_id.c_str(), event_code);
     }
 }
 

@@ -1,6 +1,6 @@
 # WaveSync Audio Engine — C++ WASAPI Library
 cmake_minimum_required(VERSION 3.20)
-project(WaveSyncEngine VERSION 0.1.0 LANGUAGES CXX)
+project(WaveSyncEngine VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,3 +59,15 @@ install(TARGETS WaveSyncEngine
     ARCHIVE DESTINATION lib
 )
 install(FILES include/wavesync_engine.h DESTINATION include)
+
+# ── Unit tests ──────────────────────────────────────────────
+enable_testing()
+add_executable(WaveSyncRingBufferTests
+    tests/ring_buffer_tests.cpp
+    src/buffer/ring_buffer.cpp
+)
+target_include_directories(WaveSyncRingBufferTests PRIVATE src include)
+add_test(NAME RingBufferTests COMMAND WaveSyncRingBufferTests)
+set_target_properties(WaveSyncRingBufferTests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)

@@ -36,17 +36,13 @@ uint32_t RingBuffer::write(const float* data, uint32_t frame_count) {
     uint32_t margin = channels_;
     uint32_t space = (used + margin < capacity_samples_) ? (capacity_samples_ - used - margin) : 0;
 
-    // If buffer is completely backed up, advance read cursor to drop oldest frames
-    // so playback never hangs or loops
+    // SPSC: only the consumer may advance read_pos_. On overrun, drop the newest
+    // frames by truncating this write (never touch read_pos_ from the producer).
     if (samples_to_write > space) {
-        uint32_t needed = samples_to_write - space;
-        needed = (needed / channels_) * channels_;
-        uint32_t new_read = (read + needed) % capacity_samples_;
-        read_pos_.store(new_read, std::memory_order_release);
-        space = samples_to_write;
+        overruns_.fetch_add(1, std::memory_order_relaxed);
+        samples_to_write = space;
     }
 
-    samples_to_write = std::min(samples_to_write, space);
     samples_to_write = (samples_to_write / channels_) * channels_;
 
     if (samples_to_write == 0) return 0;
@@ -185,6 +181,7 @@ void RingBuffer::reset() {
     read_pos_.store(0, std::memory_order_release);
     prerolled_.store(false, std::memory_order_release);
     current_delay_frames_.store(0, std::memory_order_release);
+    overruns_.store(0, std::memory_order_release);
     std::fill(buffer_.begin(), buffer_.end(), 0.0f);
 }
 

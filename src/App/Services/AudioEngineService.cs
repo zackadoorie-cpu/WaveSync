@@ -25,9 +25,26 @@ public class AudioEngineService : IAudioEngineService
 
         _nativeCallback = (deviceId, eventType) =>
         {
+            SyncRunningState();
             DeviceEventOccurred?.Invoke(deviceId, (DeviceEventType)eventType);
         };
         AudioEngineNative.SetDeviceEventCallback(_engine, _nativeCallback);
+    }
+
+    private void SyncRunningState()
+    {
+        if (_disposed || _engine == 0) return;
+        try
+        {
+            if (AudioEngineNative.GetStatus(_engine, out var status) == 0)
+            {
+                IsRunning = status.IsRunning != 0;
+            }
+        }
+        catch
+        {
+            // Non-fatal — UI will reconcile on next telemetry tick
+        }
     }
 
     public void Start()
@@ -118,6 +135,8 @@ public class AudioEngineService : IAudioEngineService
         EnsureNotDisposed();
         int result = AudioEngineNative.GetStatus(_engine, out var nativeStatus);
         ThrowIfError(result, "Failed to get engine status");
+
+        IsRunning = nativeStatus.IsRunning != 0;
 
         return new EngineStatus
         {

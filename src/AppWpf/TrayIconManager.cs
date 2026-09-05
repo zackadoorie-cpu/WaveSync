@@ -60,24 +60,24 @@ public class TrayIconManager : IDisposable
         };
         openItem.Click += (s, e) => ShowWindow();
 
-        _toggleSyncItem = new ToolStripMenuItem("▶  Start Multi-Output");
+        _toggleSyncItem = new ToolStripMenuItem("Start multi-output");
         _toggleSyncItem.Click += (s, e) => _mainWindow.ToggleSync();
 
-        var aboutItem = new ToolStripMenuItem("About WaveSync");
+        var aboutItem = new ToolStripMenuItem("About");
         aboutItem.Click += (s, e) =>
         {
             System.Windows.Forms.MessageBox.Show(
-                "WaveSync — One Sound. Every Speaker.\n\n" +
-                "Author: Indal Singh\n" +
-                "Real-time WASAPI multi-speaker audio synchronization for Windows.\n\n" +
-                "Version 1.0.0 (Open Source)",
+                "WaveSync — One sound. Every speaker.\n\n" +
+                "Indal Singh\n" +
+                "Real-time multi-speaker sync for Windows.\n\n" +
+                "Version 1.1.0",
                 "About WaveSync",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
             );
         };
 
-        var exitItem = new ToolStripMenuItem("Exit WaveSync");
+        var exitItem = new ToolStripMenuItem("Exit");
         exitItem.Click += (s, e) =>
         {
             _notifyIcon.Visible = false;
@@ -106,11 +106,11 @@ public class TrayIconManager : IDisposable
     {
         if (_toggleSyncItem != null)
         {
-            _toggleSyncItem.Text = isRunning ? "⏹  Stop Multi-Output" : "▶  Start Multi-Output";
+            _toggleSyncItem.Text = isRunning ? "Stop multi-output" : "Start multi-output";
         }
         _notifyIcon.Text = isRunning
-            ? "WaveSync — Active (Streaming to speakers)"
-            : "WaveSync — One Sound. Every Speaker.";
+            ? "WaveSync — Streaming"
+            : "WaveSync — One sound. Every speaker.";
     }
 
     public void NotifyMinimizedToTray()
@@ -121,7 +121,7 @@ public class TrayIconManager : IDisposable
             _notifyIcon.ShowBalloonTip(
                 2000,
                 "WaveSync",
-                "WaveSync is keeping your speakers in sync in the background. Click the tray icon to manage devices.",
+                "Running in the background. Click the tray icon to open.",
                 ToolTipIcon.Info
             );
         }

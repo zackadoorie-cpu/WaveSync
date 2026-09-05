@@ -70,6 +70,7 @@ public:
 
     uint32_t capacity_frames() const { return capacity_frames_; }
     uint32_t channels() const { return channels_; }
+    uint64_t overruns() const { return overruns_.load(std::memory_order_relaxed); }
 
 private:
     uint32_t capacity_frames_;
@@ -85,6 +86,7 @@ private:
     std::atomic<bool> prerolled_{false};
     std::atomic<uint32_t> target_delay_frames_{0};
     std::atomic<uint32_t> current_delay_frames_{0};
+    std::atomic<uint64_t> overruns_{0};
 };
 
 } // namespace wavesync

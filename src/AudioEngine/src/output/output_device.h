@@ -64,6 +64,7 @@ public:
     uint32_t get_delay_ms() const { return delay_ms_.load(std::memory_order_relaxed); }
 
     uint64_t underruns() const { return underruns_.load(std::memory_order_relaxed); }
+    uint64_t overruns() const;
 
 private:
     void render_thread_func();

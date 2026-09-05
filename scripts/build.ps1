@@ -21,6 +21,7 @@ Write-Host ""
 $EngineDir = Join-Path $PSScriptRoot "..\src\AudioEngine"
 $BuildDir = Join-Path $EngineDir "build"
 $AppDir = Join-Path $PSScriptRoot "..\src\App"
+$WpfDir = Join-Path $PSScriptRoot "..\src\AppWpf"
 
 # ── Clean ────────────────────────────────────────────
 if ($Clean) {
@@ -65,12 +66,22 @@ if (-not $CSharpOnly) {
     } else {
         Write-Host "[WARN] WaveSyncEngine.dll not found in expected location." -ForegroundColor Yellow
     }
+
+    $testExe = Join-Path $BuildDir "bin\WaveSyncRingBufferTests.exe"
+    if (Test-Path $testExe) {
+        Write-Host "[TEST] Running RingBuffer unit tests..." -ForegroundColor Yellow
+        & $testExe
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[ERROR] RingBuffer tests failed." -ForegroundColor Red
+            exit 1
+        }
+    }
 }
 
-# ── C# Application ──────────────────────────────────
+# ── C# Application (production WPF + optional WinUI) ──
 if (-not $CppOnly) {
     Write-Host ""
-    Write-Host "--- Building C# Application ---" -ForegroundColor Cyan
+    Write-Host "--- Building C# WPF Application (shipped) ---" -ForegroundColor Cyan
 
     $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
     if (-not $dotnet) {
@@ -79,32 +90,32 @@ if (-not $CppOnly) {
     }
     Write-Host "[OK] .NET SDK: $(dotnet --version)" -ForegroundColor Green
 
-    # Restore and build
-    Write-Host "[DOTNET] Restoring packages..." -ForegroundColor Yellow
-    dotnet restore $AppDir
+    Write-Host "[DOTNET] Building WaveSync.Wpf..." -ForegroundColor Yellow
+    dotnet build $WpfDir --configuration Release
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "[ERROR] Package restore failed." -ForegroundColor Red
+        Write-Host "[ERROR] WPF build failed." -ForegroundColor Red
         exit 1
     }
 
-    Write-Host "[DOTNET] Building..." -ForegroundColor Yellow
-    dotnet build $AppDir --configuration Release -r win-x64 --no-restore
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[ERROR] C# build failed." -ForegroundColor Red
-        exit 1
-    }
-
-    # Ensure native DLL is present in app output
-    $appBin = Join-Path $AppDir "bin\Release\net9.0-windows10.0.19041.0"
-    $appBinWin64 = Join-Path $appBin "win-x64"
     $engineDll = Join-Path $BuildDir "bin\WaveSyncEngine.dll"
-    if (Test-Path $engineDll) {
-        if (Test-Path $appBin) { Copy-Item $engineDll $appBin -Force }
-        if (Test-Path $appBinWin64) { Copy-Item $engineDll $appBinWin64 -Force }
-        Write-Host "[OK] Deployed WaveSyncEngine.dll to App bin" -ForegroundColor Green
+    $wpfOut = Get-ChildItem -Path (Join-Path $WpfDir "bin\Release") -Recurse -Filter "WaveSync.dll" -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($wpfOut -and (Test-Path $engineDll)) {
+        Copy-Item $engineDll $wpfOut.DirectoryName -Force
+        Write-Host "[OK] Deployed WaveSyncEngine.dll to WPF output" -ForegroundColor Green
     }
 
-    Write-Host "[OK] C# application built successfully." -ForegroundColor Green
+    Write-Host "[OK] WPF application built successfully." -ForegroundColor Green
+
+    # Legacy WinUI project (optional — keep building if present)
+    if (Test-Path (Join-Path $AppDir "WaveSync.App.csproj")) {
+        Write-Host ""
+        Write-Host "--- Building legacy WinUI App (optional) ---" -ForegroundColor Cyan
+        dotnet build $AppDir --configuration Release -r win-x64
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[WARN] Legacy WinUI build failed (WPF is the shipped UI)." -ForegroundColor Yellow
+        }
+    }
 }
 
 Write-Host ""

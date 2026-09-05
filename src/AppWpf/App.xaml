@@ -3,17 +3,25 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Dark Theme Colors -->
-        <Color x:Key="BgDark">#12141C</Color>
-        <Color x:Key="CardDark">#1B1F2B</Color>
-        <Color x:Key="AccentCyan">#00E5FF</Color>
-        <Color x:Key="AccentPurple">#B388FF</Color>
+        <!-- Matched to app.ico: deep navy + electric blue + vivid purple -->
+        <Color x:Key="Bg">#0B0E1C</Color>
+        <Color x:Key="Surface">#12162A</Color>
+        <Color x:Key="SurfaceHover">#181D35</Color>
+        <Color x:Key="Border">#2A3150</Color>
+        <Color x:Key="Text">#F4F6FC</Color>
+        <Color x:Key="Muted">#8B93B0</Color>
+        <Color x:Key="Blue">#3E92E6</Color>
+        <Color x:Key="Purple">#7835F3</Color>
+        <Color x:Key="PurpleSoft">#9B6CFF</Color>
 
-        <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgDark}"/>
-        <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardDark}"/>
-        <SolidColorBrush x:Key="CyanBrush" Color="{StaticResource AccentCyan}"/>
-        <SolidColorBrush x:Key="PurpleBrush" Color="{StaticResource AccentPurple}"/>
-        <SolidColorBrush x:Key="TextWhite" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#8E9AA8"/>
+        <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}"/>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}"/>
+        <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHover}"/>
+        <SolidColorBrush x:Key="BorderBrushKey" Color="{StaticResource Border}"/>
+        <SolidColorBrush x:Key="TextBrush" Color="{StaticResource Text}"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource Muted}"/>
+        <SolidColorBrush x:Key="BlueBrush" Color="{StaticResource Blue}"/>
+        <SolidColorBrush x:Key="PurpleBrush" Color="{StaticResource Purple}"/>
+        <SolidColorBrush x:Key="PurpleSoftBrush" Color="{StaticResource PurpleSoft}"/>
     </Application.Resources>
 </Application>

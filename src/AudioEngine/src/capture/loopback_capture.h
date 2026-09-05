@@ -13,6 +13,7 @@
 #include <thread>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -70,6 +71,9 @@ private:
     uint32_t sample_rate_ = 48000;
     uint32_t channels_ = 2;
     uint32_t buffer_frames_ = 0;
+    bool is_float_ = true;
+
+    std::vector<float> silence_buffer_;
 
     std::atomic<uint64_t> frames_captured_{0};
 };
