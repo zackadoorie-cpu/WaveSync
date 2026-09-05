@@ -6,7 +6,7 @@
 ; Fallback below is used only when compiling the .iss directly.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.1.1"
 #endif
 
 #define MyAppName "WaveSync"

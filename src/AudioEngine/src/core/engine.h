@@ -1,11 +1,6 @@
 #pragma once
 /**
  * Engine — Core audio engine orchestrator.
- *
- * Coordinates all audio components:
- *   - DeviceManager (enumeration)
- *   - LoopbackCapture (system audio capture)
- *   - Per-device OutputDevice pipelines (published snapshot for RT fan-out)
  */
 
 #ifndef WAVESYNC_CORE_ENGINE_H
@@ -22,6 +17,10 @@
 #include <string>
 #include <mutex>
 #include <atomic>
+#include <thread>
+#include <condition_variable>
+#include <deque>
+#include <functional>
 
 namespace wavesync {
 
@@ -72,6 +71,10 @@ private:
     void publish_outputs_locked();
     void fanout_audio(const float* data, uint32_t frames);
     WaveSyncResult activate_output_locked(const SelectedDevice& sel, uint32_t channels, uint32_t rate);
+    void resync_outputs_for_routing_locked();
+    void restart_capture_and_resync_locked();
+    void enqueue_routing_refresh(bool restart_capture);
+    void worker_loop();
     OutputDevice* find_output(const std::wstring& device_id);
 
     static std::wstring utf8_to_wide(const char* str);
@@ -79,9 +82,9 @@ private:
 
     DeviceManager device_manager_;
     std::unique_ptr<LoopbackCapture> capture_;
+    std::wstring capture_default_id_;
 
     std::vector<OutputEntry> outputs_;
-    // Lock-free snapshot for the capture thread (RCU-style atomic shared_ptr publish).
     std::atomic<std::shared_ptr<OutputDeviceList>> published_outputs_;
 
     std::vector<SelectedDevice> selected_devices_;
@@ -89,6 +92,15 @@ private:
     std::mutex mutex_;
     std::atomic<bool> running_{false};
     bool initialized_ = false;
+
+    // Deferred work — never do WASAPI Activate/Start on the IMMNotificationClient thread.
+    std::mutex work_mutex_;
+    std::condition_variable work_cv_;
+    std::deque<std::function<void()>> work_queue_;
+    std::thread worker_;
+    std::atomic<bool> worker_stop_{false};
+    std::atomic<bool> routing_refresh_pending_{false};
+    std::atomic<bool> capture_restart_pending_{false};
 
     WaveSyncDeviceEventCallback external_event_callback_ = nullptr;
 };

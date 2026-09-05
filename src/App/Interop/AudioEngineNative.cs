@@ -64,39 +64,43 @@ internal static class AudioEngineNative
     }
 
     /// <summary>
-    /// Prefer the DLL next to the app. Only extract the embedded copy when missing,
-    /// always overwrite from the embedded resource (never trust a pre-planted file alone),
-    /// and load via absolute path — never SetDllDirectory on a writable folder.
+    /// Prefer the DLL next to the app (dev builds / installer). Never overwrite a
+    /// side-by-side DLL with a stale embedded copy. Extract embedded only when missing.
     /// </summary>
     private static string? ResolveEngineDllPath()
     {
         string baseDir = AppContext.BaseDirectory;
         string localDll = Path.Combine(baseDir, "WaveSyncEngine.dll");
 
-        byte[]? embedded = ReadEmbeddedDll();
-        if (embedded != null)
+        // Side-by-side DLL wins — this is what build scripts / installer deploy.
+        if (File.Exists(localDll))
         {
-            // Prefer writing beside the executable when possible (portable / install dir).
-            if (TryWriteVerified(localDll, embedded))
-            {
-                return localDll;
-            }
-
-            // Program Files may be read-only for standard users — use a private per-user cache
-            // that is always refreshed from the embedded payload and verified by SHA-256.
-            string cacheDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "WaveSync",
-                "native");
-            Directory.CreateDirectory(cacheDir);
-            string cacheDll = Path.Combine(cacheDir, "WaveSyncEngine.dll");
-            if (TryWriteVerified(cacheDll, embedded))
-            {
-                return cacheDll;
-            }
+            return localDll;
         }
 
-        return File.Exists(localDll) ? localDll : null;
+        byte[]? embedded = ReadEmbeddedDll();
+        if (embedded == null)
+        {
+            return null;
+        }
+
+        if (TryWriteVerified(localDll, embedded))
+        {
+            return localDll;
+        }
+
+        string cacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "WaveSync",
+            "native");
+        Directory.CreateDirectory(cacheDir);
+        string cacheDll = Path.Combine(cacheDir, "WaveSyncEngine.dll");
+        if (TryWriteVerified(cacheDll, embedded))
+        {
+            return cacheDll;
+        }
+
+        return null;
     }
 
     private static byte[]? ReadEmbeddedDll()

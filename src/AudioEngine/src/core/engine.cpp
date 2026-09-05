@@ -9,11 +9,79 @@
 
 namespace wavesync {
 
-Engine::Engine() = default;
+Engine::Engine() {
+    worker_ = std::thread(&Engine::worker_loop, this);
+}
 
 Engine::~Engine() {
+    worker_stop_.store(true, std::memory_order_release);
+    work_cv_.notify_all();
+    if (worker_.joinable()) {
+        worker_.join();
+    }
     stop();
     device_manager_.shutdown();
+}
+
+void Engine::worker_loop() {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    while (!worker_stop_.load(std::memory_order_acquire)) {
+        std::function<void()> job;
+        {
+            std::unique_lock<std::mutex> lock(work_mutex_);
+            work_cv_.wait(lock, [this] {
+                return worker_stop_.load(std::memory_order_acquire) || !work_queue_.empty();
+            });
+            if (worker_stop_.load(std::memory_order_acquire) && work_queue_.empty()) {
+                break;
+            }
+            job = std::move(work_queue_.front());
+            work_queue_.pop_front();
+        }
+        if (job) {
+            job();
+        }
+    }
+
+    CoUninitialize();
+}
+
+void Engine::enqueue_routing_refresh(bool restart_capture) {
+    if (restart_capture) {
+        capture_restart_pending_.store(true, std::memory_order_release);
+    }
+    routing_refresh_pending_.store(true, std::memory_order_release);
+
+    {
+        std::lock_guard<std::mutex> lock(work_mutex_);
+            // Coalesce bursts (eMultimedia + eConsole DefaultChanged, plus StateChanged).
+            work_queue_.clear();
+            work_queue_.push_back([this] {
+            // Brief settle time so Windows finishes flipping the default endpoint
+            // (BT connect often raises StateChanged before DefaultChanged).
+            Sleep(300);
+
+            const bool restart = capture_restart_pending_.exchange(false, std::memory_order_acq_rel);
+            routing_refresh_pending_.store(false, std::memory_order_release);
+
+            std::lock_guard<std::mutex> engine_lock(mutex_);
+            if (!running_.load(std::memory_order_acquire)) {
+                return;
+            }
+
+            device_manager_.refresh_devices();
+            std::wstring current_default = device_manager_.get_default_device_id();
+            const bool default_changed = (current_default != capture_default_id_);
+
+            if (restart || default_changed) {
+                restart_capture_and_resync_locked();
+            } else {
+                resync_outputs_for_routing_locked();
+            }
+        });
+    }
+    work_cv_.notify_one();
 }
 
 void Engine::publish_outputs_locked() {
@@ -73,6 +141,61 @@ WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_
     outputs_.push_back(std::move(entry));
     publish_outputs_locked();
     return WAVESYNC_OK;
+}
+
+void Engine::resync_outputs_for_routing_locked() {
+    // Capture mix format may have changed with the new default endpoint, so rebuild
+    // every WaveSync render pipeline against the current capture format.
+    auto dying = std::move(outputs_);
+    outputs_.clear();
+    publish_outputs_locked();
+    for (auto& entry : dying) {
+        if (entry.device) {
+            entry.device->stop();
+        }
+    }
+
+    if (!capture_ || !running_.load(std::memory_order_acquire)) {
+        return;
+    }
+
+    uint32_t channels = capture_->channels();
+    uint32_t rate = capture_->sample_rate();
+    for (const auto& sel : selected_devices_) {
+        activate_output_locked(sel, channels, rate);
+    }
+}
+
+void Engine::restart_capture_and_resync_locked() {
+    if (capture_) {
+        capture_->stop();
+        capture_.reset();
+    }
+
+    // Drop existing outputs before capture format may change.
+    auto dying = std::move(outputs_);
+    outputs_.clear();
+    publish_outputs_locked();
+    for (auto& entry : dying) {
+        if (entry.device) {
+            entry.device->stop();
+        }
+    }
+
+    capture_ = std::make_unique<LoopbackCapture>();
+    HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
+        fanout_audio(data, frames);
+    });
+
+    if (FAILED(hr) || FAILED(capture_->start())) {
+        capture_.reset();
+        capture_default_id_.clear();
+        running_.store(false, std::memory_order_release);
+        return;
+    }
+
+    capture_default_id_ = device_manager_.get_default_device_id();
+    resync_outputs_for_routing_locked();
 }
 
 WaveSyncResult Engine::initialize() {
@@ -159,6 +282,7 @@ WaveSyncResult Engine::start() {
         entry.device->start();
     }
 
+    capture_default_id_ = default_id;
     running_.store(true, std::memory_order_release);
     return WAVESYNC_OK;
 }
@@ -188,6 +312,7 @@ WaveSyncResult Engine::stop() {
     }
 
     selected_devices_.clear();
+    capture_default_id_.clear();
     running_.store(false, std::memory_order_release);
     return WAVESYNC_OK;
 }
@@ -425,6 +550,8 @@ void Engine::on_device_event(DeviceEventType type, const std::wstring& device_id
     WaveSyncDeviceEventCallback cb = nullptr;
     std::string utf8_id;
     int32_t event_code = static_cast<int32_t>(type);
+    bool schedule_routing = false;
+    bool restart_capture = false;
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -442,60 +569,35 @@ void Engine::on_device_event(DeviceEventType type, const std::wstring& device_id
                         dying->stop();
                     }
                 }
-            } else if (running_.load(std::memory_order_acquire) && capture_) {
-                auto sel_it = std::find_if(selected_devices_.begin(), selected_devices_.end(),
-                    [&device_id](const SelectedDevice& s) { return s.id == device_id; });
-
-                if (sel_it != selected_devices_.end()) {
-                    activate_output_locked(*sel_it, capture_->channels(), capture_->sample_rate());
-                }
+            } else if (running_.load(std::memory_order_acquire)) {
+                // Reconnect — default may flip to this device; rebuild off the COM thread.
+                schedule_routing = true;
+                restart_capture = true; // safe: worker compares capture_default_id_
             }
         }
 
-        if (type == DeviceEventType::DefaultChanged) {
-            if (running_.load(std::memory_order_acquire)) {
-                std::wstring new_default = device_manager_.get_default_device_id();
+        if (type == DeviceEventType::Added && running_.load(std::memory_order_acquire)) {
+            schedule_routing = true;
+            restart_capture = true;
+        }
 
-                if (capture_) {
-                    capture_->stop();
-                    capture_.reset();
-                }
-
-                capture_ = std::make_unique<LoopbackCapture>();
-                HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
-                    fanout_audio(data, frames);
-                });
-
-                if (FAILED(hr) || FAILED(capture_->start())) {
-                    capture_.reset();
-                    auto dying = outputs_;
-                    outputs_.clear();
-                    publish_outputs_locked();
-                    for (auto& entry : dying) {
-                        if (entry.device) entry.device->stop();
-                    }
-                    running_.store(false, std::memory_order_release);
-                } else {
-                    // Remove new default from outputs to avoid feedback
-                    auto it = std::find_if(outputs_.begin(), outputs_.end(),
-                        [&new_default](const OutputEntry& e) { return e.device_id == new_default; });
-                    if (it != outputs_.end()) {
-                        auto dying = it->device;
-                        outputs_.erase(it);
-                        publish_outputs_locked();
-                        if (dying) dying->stop();
-                    }
-                }
-            }
+        if (type == DeviceEventType::DefaultChanged &&
+            running_.load(std::memory_order_acquire)) {
+            schedule_routing = true;
+            restart_capture = true;
         }
 
         cb = external_event_callback_;
         utf8_id = wide_to_utf8(device_id);
     }
 
-    // Never call into managed code while holding mutex_ (deadlock with UI).
+    // Never call into managed code while holding mutex_.
     if (cb) {
         cb(utf8_id.c_str(), event_code);
+    }
+
+    if (schedule_routing) {
+        enqueue_routing_refresh(restart_capture);
     }
 }
 

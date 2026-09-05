@@ -3,7 +3,7 @@
 [![Author](https://img.shields.io/badge/Author-Indal%20Singh-00E5FF?style=for-the-badge)](https://github.com/Indal-Singh)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7C4DFF?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue?style=for-the-badge)](https://microsoft.com/windows)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-success?style=for-the-badge)](https://github.com/Indal-Singh/WaveSync/releases)
+[![Release](https://img.shields.io/badge/Release-v1.1.1-success?style=for-the-badge)](https://github.com/Indal-Singh/WaveSync/releases)
 [![Audio](https://img.shields.io/badge/Engine-WASAPI%20C%2B%2B%20%7C%20WPF%20.NET%209-brightgreen?style=for-the-badge)](#architecture)
 
 > **The missing macOS "Multi-Output Device" feature, natively built for Windows.**  
@@ -53,7 +53,7 @@ without requiring virtual audio cables or kernel drivers.
 - 🛡️ **Anti-Feedback Safeguard**:
   - Prevents feedback loops by automatically streaming directly to secondary outputs while letting Windows route natively to the default endpoint.
 - 📦 **Standard Windows Installer & Uninstaller**:
-  - Full Windows setup wizard (`WaveSync-Setup-v1.1.0.exe`) that installs to Program Files, creates Desktop/Start Menu shortcuts, and registers in Windows Settings Apps with a clean uninstaller.
+  - Full Windows setup wizard (`WaveSync-Setup-v1.1.1.exe`) that installs to Program Files, creates Desktop/Start Menu shortcuts, and registers in Windows Settings Apps with a clean uninstaller.
 
 ---
 
@@ -62,7 +62,7 @@ without requiring virtual audio cables or kernel drivers.
 You do **not** need to install runtimes, dependencies, or open a terminal.
 
 ### 💿 Official Windows Installer
-1. Download **[`WaveSync-Setup-v1.1.0.exe`](dist/installer/WaveSync-Setup-v1.1.0.exe)** directly from this repository or from [Releases](https://github.com/Indal-Singh/WaveSync/releases).
+1. Download **[`WaveSync-Setup-v1.1.1.exe`](dist/installer/WaveSync-Setup-v1.1.1.exe)** directly from this repository or from [Releases](https://github.com/Indal-Singh/WaveSync/releases).
 2. Double-click and follow the setup wizard — it creates **Start Menu** and **Desktop** shortcuts.
 3. Launch **WaveSync** directly like any native Windows application!
 4. **To Uninstall**: Go to **Windows Settings > Apps > Installed apps** or click **Uninstall WaveSync** in your Start Menu. Everything is removed cleanly with zero leftover files.
@@ -135,7 +135,7 @@ cd WaveSync
 WaveSync/
 ├── dist/
 │   ├── installer/
-│   │   └── WaveSync-Setup-v1.1.0.exe # Official Windows Setup Installer
+│   │   └── WaveSync-Setup-v1.1.1.exe # Official Windows Setup Installer
 │   ├── WaveSyncEngine.dll            # Compiled WASAPI C++ audio engine
 │   └── app.ico                       # High-res application icon
 ├── src/

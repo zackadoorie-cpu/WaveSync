@@ -70,7 +70,7 @@ public class TrayIconManager : IDisposable
                 "WaveSync — One sound. Every speaker.\n\n" +
                 "Indal Singh\n" +
                 "Real-time multi-speaker sync for Windows.\n\n" +
-                "Version 1.1.0",
+                "Version 1.1.1",
                 "About WaveSync",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
