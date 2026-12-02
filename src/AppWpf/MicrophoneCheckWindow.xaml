@@ -30,6 +30,8 @@
         <Separator Margin="0,12,0,8"/>
         <TextBlock Text="Repeatability check" FontSize="16" FontWeight="SemiBold"/>
         <TextBlock Text="Three independent chirps per selected speaker. Rejects ambiguous or inconsistent arrival estimates. Cancel stops between trials, not during an active native measurement." TextWrapping="Wrap" Margin="0,6,0,8"/>
+        <CheckBox Name="ManagedPathBox" Foreground="#F0F2FA" Content="Measure through managed WaveSync path (VB-CABLE)" Margin="0,4,0,8"/>
+        <TextBlock Name="PathHelpText" TextWrapping="Wrap" Foreground="#A6AEC8" Margin="0,0,0,8"/>
         <WrapPanel>
             <Button Name="RepeatBtn" Content="Run 3 measurements" Click="OnRepeat" Padding="10,7" Margin="0,0,8,0"/>
             <Button Name="CancelRepeatBtn" Content="Cancel remaining trials" Click="OnCancelRepeat" IsEnabled="False" Padding="10,7"/>

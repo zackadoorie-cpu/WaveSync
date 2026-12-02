@@ -256,6 +256,9 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_measure_speaker", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     internal static extern int MeasureSpeaker([MarshalAs(UnmanagedType.LPWStr)] string speaker, [MarshalAs(UnmanagedType.LPWStr)] string microphone, out AcousticReport report);
 
+    [DllImport(DllName, EntryPoint = "wavesync_measure_managed_path", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+    internal static extern int MeasureManagedPath([MarshalAs(UnmanagedType.LPWStr)] string source, [MarshalAs(UnmanagedType.LPWStr)] string speaker, [MarshalAs(UnmanagedType.LPWStr)] string microphone, out AcousticReport report);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]

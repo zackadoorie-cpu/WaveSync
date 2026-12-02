@@ -1,6 +1,12 @@
 #include "../../include/wavesync_engine.h"
 #include "render_probe.h"
 #include "measurement_window.h"
+#include "managed_probe_guard.h"
+#include "../capture/loopback_capture.h"
+#include "../output/output_device.h"
+#include <propidl.h>
+#include <cwctype>
+#include <array>
 #include <vector>
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -29,6 +35,87 @@ uint64_t now_ticks(){
     if(!QueryPerformanceCounter(&counter)||!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0)return 0;
     return static_cast<uint64_t>(static_cast<long double>(counter.QuadPart)*ticks_per_second/frequency.QuadPart);
 }
+// No default changes or normal-engine state changes. Use the same capture,
+// jitter buffer and output renderer as WaveSync, with a temporary single output.
+const PROPERTYKEY probe_friendly_name={{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
+bool cable_name(IMMDevice* dev,bool& recognized){
+    recognized=false;
+    IPropertyStore* props=nullptr;
+    if(FAILED(dev->OpenPropertyStore(STGM_READ,&props)))return false;
+    Com<IPropertyStore> store(props);
+    PROPVARIANT value;PropVariantInit(&value);
+    const auto hr=store->GetValue(probe_friendly_name,&value);
+    std::wstring name;
+    if(SUCCEEDED(hr)&&value.vt==VT_LPWSTR&&value.pwszVal)name=value.pwszVal;
+    PropVariantClear(&value);
+    if(name.empty())return false;
+    recognized=true;
+    std::transform(name.begin(),name.end(),name.begin(),[](wchar_t v){return static_cast<wchar_t>(std::towlower(v));});
+    return name.find(L"cable input")!=std::wstring::npos&&name.find(L"vb-audio")!=std::wstring::npos;
+}
+bool active_endpoint(IMMDevice* dev){
+    DWORD state=0;return dev&&SUCCEEDED(dev->GetState(&state))&&state==DEVICE_STATE_ACTIVE;
+}
+bool default_matches(IMMDeviceEnumerator* e,const wchar_t* id){
+    IMMDevice* raw=nullptr;
+    if(FAILED(e->GetDefaultAudioEndpoint(eRender,eMultimedia,&raw)))return false;
+    Com<IMMDevice> dev(raw);
+    LPWSTR actual=nullptr;
+    if(FAILED(dev->GetId(&actual)))return false;
+    std::unique_ptr<wchar_t,Free> held(actual);
+    return actual&&std::wcscmp(actual,id)==0;
+}
+struct ManagedProbePath{
+    wavesync::OutputDevice output;
+    wavesync::LoopbackCapture capture;
+    Com<IMMDevice> target;
+    std::array<float,8192> scratch{};
+    unsigned channels=0;
+    bool initialized_capture=false;
+    ~ManagedProbePath(){
+        capture.stop();
+        output.stop();
+        // LoopbackCapture::initialize calls CoInitializeEx once. We enter
+        // this path on an already initialized MTA thread.
+        if(initialized_capture)CoUninitialize();
+    }
+    WaveSyncResult open(IMMDeviceEnumerator* e,IMMDevice* source,const wchar_t* source_id,const wchar_t* target_id){
+        if(!target_id||!*target_id||std::wcscmp(source_id,target_id)==0||!default_matches(e,source_id))return WAVESYNC_ERROR_INVALID_ARG;
+        bool known=false;
+        if(!cable_name(source,known)||!known)return WAVESYNC_ERROR_INVALID_ARG;
+        IMMDevice* raw=nullptr;if(FAILED(e->GetDevice(target_id,&raw)))return WAVESYNC_ERROR_NOT_FOUND;
+        target.reset(raw);
+        if(!active_endpoint(target.get()))return WAVESYNC_ERROR_DISCONNECTED;
+        IMMEndpoint* ep=nullptr;
+        if(FAILED(target->QueryInterface(__uuidof(IMMEndpoint),reinterpret_cast<void**>(&ep))))return WAVESYNC_ERROR_INVALID_ARG;
+        Com<IMMEndpoint> endpoint(ep);EDataFlow flow;
+        if(FAILED(endpoint->GetDataFlow(&flow))||flow!=eRender)return WAVESYNC_ERROR_INVALID_ARG;
+        if(cable_name(target.get(),known)||!known)return WAVESYNC_ERROR_INVALID_ARG;
+        initialized_capture=true;
+        auto hr=capture.initialize([this](const float* samples,uint32_t frames){
+            if(!samples||!channels)return;
+            const auto chunk=static_cast<uint32_t>(scratch.size()/channels);
+            while(frames){
+                const auto n=std::min(frames,chunk);
+                for(size_t i=0;i<size_t(n)*channels;++i)scratch[i]=bounded_probe_input(samples[i]);
+                output.write(scratch.data(),n);
+                samples+=size_t(n)*channels;frames-=n;
+            }
+        },source_id);
+        if(FAILED(hr))return WAVESYNC_ERROR_AUDIO_CLIENT;
+        channels=capture.channels();
+        if(!channels||channels>32||capture.sample_rate()<8000||capture.sample_rate()>384000)return WAVESYNC_ERROR_FORMAT;
+        hr=output.initialize(target.get(),target_id,channels,capture.sample_rate());
+        if(FAILED(hr))return WAVESYNC_ERROR_AUDIO_CLIENT;
+        output.set_volume(1.f);output.set_delay_ms(0);
+        if(FAILED(output.start()))return WAVESYNC_ERROR_AUDIO_CLIENT;
+        if(FAILED(capture.start()))return WAVESYNC_ERROR_AUDIO_CLIENT;
+        return WAVESYNC_OK;
+    }
+    bool valid(IMMDeviceEnumerator* e,IMMDevice* source,const wchar_t* id){
+        return active_endpoint(source)&&active_endpoint(target.get())&&default_matches(e,id)&&output.is_running();
+    }
+};
 struct MicCapture {
     Com<IAudioClient> client;
     Com<IAudioCaptureClient> capture;
@@ -106,12 +193,12 @@ struct MicCapture {
     }
 };
 }
-static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSyncAcousticReport* report){
+static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSyncAcousticReport* report,const wchar_t* target_id=nullptr){
     if(!id||!*id)return WAVESYNC_ERROR_INVALID_ARG;
     if(active.test_and_set())return WAVESYNC_ERROR_ALREADY_RUNNING;
     struct Unlock{~Unlock(){active.clear();}} unlock;
     try{
-        Apartment apartment;if(!apartment.ok())return WAVESYNC_ERROR_COM;
+        Apartment apartment;if(!apartment.ok()||(target_id&&!SUCCEEDED(apartment.hr)))return WAVESYNC_ERROR_COM;
         IMMDeviceEnumerator* er=nullptr;
         if(FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,__uuidof(IMMDeviceEnumerator),reinterpret_cast<void**>(&er))))return WAVESYNC_ERROR_COM;
         Com<IMMDeviceEnumerator> enumerator(er);
@@ -155,6 +242,13 @@ static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSync
             hr=render->ReleaseBuffer(n,0);if(SUCCEEDED(hr))written+=n;return hr;
         };
         if(FAILED(fill(static_cast<UINT32>(std::min<uint64_t>(capacity,total)))))return WAVESYNC_ERROR_AUDIO_CLIENT;
+        std::unique_ptr<ManagedProbePath> path;
+        if(target_id){
+            if(!mic_id||!floating)return WAVESYNC_ERROR_FORMAT;
+            path=std::make_unique<ManagedProbePath>();
+            auto result=path->open(enumerator.get(),dev.get(),id,target_id);
+            if(result!=WAVESYNC_OK)return result;
+        }
         MicCapture mic;
         if(mic_id){
             auto result=mic.open(enumerator.get(),mic_id);
@@ -166,6 +260,7 @@ static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSync
             }
             if(!mic.first_qpc)return WAVESYNC_ERROR_BUFFER;
         }
+        if(path&&!path->valid(enumerator.get(),dev.get(),id))return WAVESYNC_ERROR_DISCONNECTED;
         const auto before=mic_id?now_ticks():0;
         if(FAILED(client->Start()))return WAVESYNC_ERROR_AUDIO_CLIENT;
         struct Stop{IAudioClient* c;~Stop(){c->Stop();}} stop{client.get()};
@@ -175,7 +270,12 @@ static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSync
         const auto marker=before+(after-before)/2+uint64_t(rate/4)*ticks_per_second/rate;
         if(report)report->start_bracket_ms=double(after-before)/10000;
         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(4);
+        auto next_route_check=std::chrono::steady_clock::now();
         while(std::chrono::steady_clock::now()<deadline){
+            if(path&&std::chrono::steady_clock::now()>=next_route_check){
+                if(!path->valid(enumerator.get(),dev.get(),id))return WAVESYNC_ERROR_DISCONNECTED;
+                next_route_check=std::chrono::steady_clock::now()+std::chrono::milliseconds(100);
+            }
             UINT32 padding=0;
             if(FAILED(client->GetCurrentPadding(&padding))||padding>capacity)return WAVESYNC_ERROR_AUDIO_CLIENT;
             if(mic_id){
@@ -184,6 +284,10 @@ static WaveSyncResult run_probe(const wchar_t* id,const wchar_t* mic_id,WaveSync
                     if(FAILED(mic.client->Stop()))return WAVESYNC_ERROR_AUDIO_CLIENT;
                     mic.started=false;
                     if(FAILED(client->Stop()))return WAVESYNC_ERROR_AUDIO_CLIENT;
+                    if(path){
+                        if(!path->valid(enumerator.get(),dev.get(),id)||path->capture.frames_captured()==0||path->output.overruns()!=0)return WAVESYNC_ERROR_BUFFER;
+                        path.reset();
+                    }
                     auto window=aligned_window(mic.samples,mic.rate,mic.first_qpc,marker);
                     if(!window)return WAVESYNC_ERROR_BUFFER;
                     auto found=detect(*window,0,max_lag_samples);
@@ -212,4 +316,10 @@ WAVESYNC_API WaveSyncResult wavesync_measure_speaker(const wchar_t* speaker,cons
     if(!microphone||!*microphone||!report)return WAVESYNC_ERROR_INVALID_ARG;
     *report={};
     return run_probe(speaker,microphone,report);
+}
+
+WAVESYNC_API WaveSyncResult wavesync_measure_managed_path(const wchar_t* source,const wchar_t* speaker,const wchar_t* microphone,WaveSyncAcousticReport* report){
+    if(!source||!*source||!speaker||!*speaker||!microphone||!*microphone||!report)return WAVESYNC_ERROR_INVALID_ARG;
+    *report={};
+    return run_probe(source,microphone,report,speaker);
 }

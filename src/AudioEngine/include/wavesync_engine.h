@@ -209,6 +209,8 @@ typedef struct WaveSyncAcousticReport {
     double score, competing_score, start_bracket_ms;
 } WaveSyncAcousticReport;
 WAVESYNC_API WaveSyncResult wavesync_measure_speaker(const wchar_t* speaker,const wchar_t* microphone,WaveSyncAcousticReport* report);
+/* Managed baseline: pinned virtual source, normal capture/render components, no extra delay or DSP. */
+WAVESYNC_API WaveSyncResult wavesync_measure_managed_path(const wchar_t* source,const wchar_t* speaker,const wchar_t* microphone,WaveSyncAcousticReport* report);
 
 /* ============================================================
  * Status & Diagnostics
