@@ -115,6 +115,12 @@ public class AudioEngineService : IAudioEngineService
         ThrowIfError(result, "Failed to set volume");
     }
 
+    public void SetLeveling(string deviceId, bool enabled)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetLeveling(_engine, deviceId, enabled ? 1 : 0), "Failed to set loudness leveling");
+    }
+
     public void SetDynamics(string deviceId, uint mode)
     {
         EnsureNotDisposed();

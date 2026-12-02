@@ -145,6 +145,12 @@ WAVESYNC_API WaveSyncResult wavesync_set_volume(
     }
 }
 
+WAVESYNC_API WaveSyncResult wavesync_set_device_leveling(WaveSyncEngine engine, const char* device_id, int32_t enabled) {
+    if (!engine || (enabled != 0 && enabled != 1)) return WAVESYNC_ERROR_INVALID_ARG;
+    try { return static_cast<Engine*>(engine)->set_leveling(device_id, enabled != 0); }
+    catch (...) { return WAVESYNC_ERROR_UNKNOWN; }
+}
+
 WAVESYNC_API WaveSyncResult wavesync_set_device_dynamics(WaveSyncEngine engine, const char* device_id, uint32_t mode) {
     if (!engine) return WAVESYNC_ERROR_INVALID_ARG;
     try { return static_cast<Engine*>(engine)->set_dynamics(device_id, mode); }

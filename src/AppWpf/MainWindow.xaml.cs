@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private void RememberDevices()
     {
         foreach (var d in Devices)
-            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode);
+            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode, d.Leveling);
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -240,7 +240,8 @@ public partial class MainWindow : Window
                     MidDb = known ? prev!.MidDb : 0,
                     TrebleDb = known ? prev!.TrebleDb : 0,
                     EqEnabled = known && prev!.EqEnabled,
-                    DynamicsMode = known ? prev!.DynamicsMode : 0
+                    DynamicsMode = known ? prev!.DynamicsMode : 0,
+                    Leveling = known && prev!.Leveling
                 });
             }
 
@@ -277,6 +278,7 @@ public partial class MainWindow : Window
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
                 ApplyEq(item);
                 _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
+                _service.SetLeveling(item.Id, item.Leveling);
             }
             else
             {
@@ -349,6 +351,16 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { if (!_isExiting) StatusText.Text = $"Update failed: {ex.Message}"; }
         finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
+    }
+
+    private void OnLevelingChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.CheckBox cb ||
+            cb.DataContext is not DeviceItem item || !item.IsSecondary) return;
+        item.Leveling = cb.IsChecked == true;
+        if (!_service.IsRunning || !item.IsSelected) return;
+        try { _service.SetLeveling(item.Id, item.Leveling); }
+        catch (Exception ex) { StatusText.Text = $"Leveling unavailable: {ex.Message}"; }
     }
 
     private void OnDynamicsChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -437,6 +449,7 @@ public partial class MainWindow : Window
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
                 ApplyEq(item);
                 _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
+                _service.SetLeveling(item.Id, item.Leveling);
                 }
 
                 _service.Start();
@@ -513,6 +526,8 @@ public class DeviceItem : INotifyPropertyChanged
     private int _bassDb, _midDb, _trebleDb;
     private bool _eqEnabled;
     private int _dynamicsMode;
+    private bool _leveling;
+    public bool Leveling { get => _leveling; set { if (_leveling == value) return; _leveling = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Leveling))); } }
     public int DynamicsMode { get => _dynamicsMode; set { value = Math.Clamp(value, 0, 2); if (_dynamicsMode == value) return; _dynamicsMode = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DynamicsMode))); } }
     public int BassDb { get => _bassDb; set => SetBand(ref _bassDb, value, nameof(BassDb)); }
     public int MidDb { get => _midDb; set => SetBand(ref _midDb, value, nameof(MidDb)); }
