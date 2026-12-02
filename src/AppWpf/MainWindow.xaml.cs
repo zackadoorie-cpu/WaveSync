@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private bool _isExiting;
     private bool _loadingDevices;
     private bool _profileLoaded;
+    private bool _initialEnumeration = true;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
 
@@ -89,7 +90,8 @@ public partial class MainWindow : Window
         {
             Dispatcher.BeginInvoke(() =>
             {
-                bool wasRunning = _service.IsRunning;
+                if (_isExiting) return;
+                bool wasRunning = _telemetryTimer.IsEnabled;
                 StatusText.Text = $"Device change: {eventType}";
                 LoadDevices();
 
@@ -126,7 +128,6 @@ public partial class MainWindow : Window
             if (old != null && MessageBox.Show($"Replace profile {old.Name}?", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             RememberDevices();
             var saved = new Dictionary<string, ProfileDevice>(StringComparer.OrdinalIgnoreCase);
-            if (old != null) foreach (var d in old.Devices) saved[d.Id] = d;
             foreach (var d in _deviceMemory.Values) saved[d.Id] = d;
             _profiles.Save(new SpeakerProfile(name, saved.Values.ToArray()));
             RefreshProfileNames(name);
@@ -146,10 +147,18 @@ public partial class MainWindow : Window
         {
             var p = _profiles.Load().FirstOrDefault(p => string.Equals(p.Name, ProfileBox.Text.Trim(), StringComparison.OrdinalIgnoreCase));
             if (p == null) throw new InvalidOperationException("Choose an existing profile.");
+            var previous = new Dictionary<string, ProfileDevice>(_deviceMemory, StringComparer.OrdinalIgnoreCase);
+            var previouslyLoaded = _profileLoaded;
             _deviceMemory.Clear();
             foreach (var d in p.Devices) _deviceMemory[d.Id] = d;
             _profileLoaded = true;
-            LoadDevices(remember: false);
+            if (!LoadDevices(remember: false))
+            {
+                _deviceMemory.Clear();
+                foreach (var d in previous.Values) _deviceMemory[d.Id] = d;
+                _profileLoaded = previouslyLoaded;
+                throw new InvalidOperationException("Device refresh failed. Profile not applied.");
+            }
             var available = Devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var missing = p.Devices.Count(d => d.Selected && !available.Contains(d.Id));
             StatusText.Text = $"Loaded {p.Name}. {missing} selected device(s) missing. Start when ready.";
@@ -190,7 +199,7 @@ public partial class MainWindow : Window
         StatusText.Foreground = ActiveTextBrush;
     }
 
-    private void LoadDevices(bool remember = true)
+    private bool LoadDevices(bool remember = true)
     {
         _loadingDevices = true;
         try
@@ -204,7 +213,7 @@ public partial class MainWindow : Window
             foreach (var dev in list)
             {
                 bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
-                bool isSelected = known ? prev!.Selected : (!_profileLoaded && (dev.IsDefault || Devices.Count < 2));
+                bool isSelected = dev.IsDefault || (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2));
                 double vol = known ? prev!.Volume : 100;
                 double delay = known ? prev!.Delay : 0;
 
@@ -226,11 +235,14 @@ public partial class MainWindow : Window
                     : $"{Devices.Count} devices — select and start.";
                 StatusText.Foreground = MutedTextBrush;
             }
+            _initialEnumeration = false;
+            return true;
         }
         catch (Exception ex)
         {
             StatusText.Text = $"Error: {ex.Message}";
             StatusText.Foreground = DangerBrush;
+            return false;
         }
         finally { _loadingDevices = false; }
     }
@@ -276,13 +288,15 @@ public partial class MainWindow : Window
         {
             if (!_service.IsRunning)
             {
-                var selected = Devices.Where(d => d.IsSelected).ToList();
+                var selected = Devices.Where(d => d.IsSelected && d.IsSecondary).ToList();
                 if (selected.Count == 0)
                 {
-                    MessageBox.Show("Select at least one device.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("Select at least one secondary output. The default device already plays through Windows.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
+                // Clear stale native selections left by an earlier failed start.
+                _service.Stop();
                 foreach (var item in selected)
                 {
                     _service.AddOutput(item.Id);
@@ -318,8 +332,6 @@ public partial class MainWindow : Window
         _isExiting = true;
         _telemetryTimer.Stop();
         if (_service.IsRunning) _service.Stop();
-        _service.Dispose();
-        _trayManager.Dispose();
         Close();
         System.Windows.Application.Current.Shutdown();
     }
@@ -368,7 +380,7 @@ public class DeviceItem : INotifyPropertyChanged
 
     public bool IsSecondary => !IsDefault;
 
-    public string RoleLabel => IsDefault ? "Default playback" : "Secondary output";
+    public string RoleLabel => IsDefault ? "Windows direct playback" : "Secondary output";
 
     public string BadgeText => IsDefault ? "Default" : "Synced";
 

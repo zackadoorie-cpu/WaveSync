@@ -13,11 +13,12 @@
     <!-- Project & Author Metadata -->
     <Authors>Indal Singh</Authors>
     <Company>Indal Singh</Company>
-    <Product>WaveSync</Product>
+    <Product>WaveSync Enhanced</Product>
     <Title>WaveSync — One Sound. Every Speaker.</Title>
     <Description>Real-time multi-speaker audio synchronization for Windows.</Description>
     <Copyright>Copyright © 2026 Indal Singh</Copyright>
-    <Version>1.1.1</Version>
+    <Version>1.2.0-preview.1</Version>
+    <AssemblyName>WaveSyncEnhanced</AssemblyName>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
