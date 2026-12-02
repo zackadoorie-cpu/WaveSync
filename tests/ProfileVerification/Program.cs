@@ -50,6 +50,16 @@ try
     Check(legacy.HighPassHz == 0 && !legacy.Protect && !legacy.EqEnabled && legacy.BassDb == 0 && legacy.MidDb == 0 && legacy.TrebleDb == 0 && legacy.DynamicsMode == 0 && !legacy.Leveling, "Legacy defaults to exact bypass");
     Reject(() => store.Save(new("BadEQ", [filtered with { BassDb = 7 }])));
     Reject(() => store.Save(new("BadDynamics", [filtered with { DynamicsMode = 3 }])));
-    Console.WriteLine("Profile store, DSP settings and update version checks passed.");
+    var lenovo = new RoutingEndpoint("bt", "Lenovo", true, true);
+    var cable = new RoutingEndpoint("cable", "CABLE Input (VB-Audio Virtual Cable)", false, false);
+    Check(RoutingSetup.Inspect([lenovo]).Stage == RoutingStage.CableUnavailable, "No cable");
+    Check(RoutingSetup.Inspect([lenovo, cable]).Stage == RoutingStage.SelectCable, "Cable present, direct default");
+    var managed = RoutingSetup.Inspect([lenovo with { IsDefault = false }, cable with { IsDefault = true }]);
+    Check(managed.Stage == RoutingStage.ManagedReady && managed.SelectedCount == 1 && managed.SpeakerCount == 1, "Managed source and physical selection");
+    Check(RoutingSetup.Inspect([cable]).Stage == RoutingStage.NoDefault, "No default");
+    Check(RoutingSetup.Inspect([lenovo, cable with { IsDefault = true }]).Stage == RoutingStage.NoDefault, "Ambiguous defaults");
+    Check(!RoutingSetup.IsCableInput("CABLE Output (VB-Audio Virtual Cable)"), "Recording side not recognized");
+    Check(!RoutingSetup.IsCableInput("CABLE Input (Other vendor)"), "Other cable not recognized");
+    Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

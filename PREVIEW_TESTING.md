@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.7 — hardware test
+# WaveSync Enhanced 1.2.0-preview.8 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -31,3 +31,6 @@ Enable Smart loudness on a secondary speaker and compare several quiet and loud 
 
 ## Preview 7 — optional managed source
 Driverless mode remains. Stop WaveSync, separately obtain VB-CABLE from https://vb-audio.com/Cable/ (donationware; not bundled), install per vendor instructions, set CABLE Input (VB-Audio Virtual Cable) as Windows default output. Disable Listen to this device on CABLE Output and other monitoring. Refresh WaveSync; source row is not a speaker. Select Lenovo and other physical speakers, start with low volume, confirm managed routing, then try per-device DSP and delay. Apps pinned to another output may bypass WaveSync; set them to default. Switching/disconnecting the source stops managed playback; select source again and restart. To revert, stop and restore Lenovo as Windows output. Driver compatibility, Bluetooth transitions, sound quality and real loopback behavior require hardware verification. No signed virtual driver is bundled or auto-installed.
+
+## Preview 8 — guided routing setup
+Open Speaker routing setup. If streaming, confirm stop. Wizard reports the active Windows default and standard VB-CABLE detection; opens vendor, Windows Sound, and recording devices with separate explicit buttons. It refreshes when activated or requested. No automatic installation, system default change, or playback start. Test absent/disabled cable, cable installed but not default, managed default, return to Lenovo, cancel and reopen, profile persistence, and low-volume playback. Source detection by friendly name cannot identify renamed endpoints or guarantee monitoring is disabled.
