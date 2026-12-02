@@ -39,6 +39,11 @@
         <TextBlock Text="Session results (same microphone; keep its position and volume unchanged)" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,5"/>
         <TextBlock Name="SummaryText" Text="No stable results." TextWrapping="Wrap"/>
         <Button Name="ClearSummaryBtn" Content="Clear results" Click="OnClearSummary" Padding="10,7" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+        <Separator Margin="0,12,0,8"/>
+        <TextBlock Text="Experimental delay preview" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="Uses stable test-stream arrivals for all outputs selected in the main window, including the physical Windows default in direct mode. This is a comparison, not a calibrated live delay. No settings are applied." TextWrapping="Wrap" Margin="0,6,0,8"/>
+        <Button Name="PreviewDelayBtn" Content="Calculate delay suggestions" Click="OnPreviewDelay" Padding="10,7" HorizontalAlignment="Left"/>
+        <TextBlock Name="DelayPreviewText" Text="Measure every participating speaker first." TextWrapping="Wrap" Margin="0,7,0,0"/>
         <Button Name="DoneBtn" Content="Close" Click="OnDone" Padding="10,7" HorizontalAlignment="Right" Margin="0,14,0,0"/>
     </StackPanel></ScrollViewer>
 </Window>

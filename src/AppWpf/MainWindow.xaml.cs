@@ -305,7 +305,23 @@ public partial class MainWindow : Window
             SetIdleUi("Stopped for microphone check.");
         }
         _microphoneCheckOpen = true;
-        try { new MicrophoneCheckWindow(Devices.Where(d => !d.IsVirtualCable).Select(d => new SpeakerProbeTarget(d.Id, d.Name)).ToArray()) { Owner = this }.ShowDialog(); }
+        try
+        {
+            if (!LoadDevices()) return;
+            var source = Devices.SingleOrDefault(d => d.IsDefault);
+            if (source == null) throw new InvalidOperationException("No Windows default playback source.");
+            var targets = Devices.Where(d => !d.IsVirtualCable).Select(d => new SpeakerProbeTarget(d.Id, d.Name, d.IsDefault, d.IsDefault || d.IsSelected)).ToArray();
+            var initialSource = source.Id;
+            bool ConfigurationUnchanged()
+            {
+                if (_service.IsRunning || !LoadDevices()) return false;
+                var current = Devices.SingleOrDefault(d => d.IsDefault);
+                if (current == null || !string.Equals(current.Id, initialSource, StringComparison.OrdinalIgnoreCase)) return false;
+                var now = Devices.Where(d => !d.IsVirtualCable && (d.IsDefault || d.IsSelected)).Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                return now.SetEquals(targets.Where(d => d.Participating).Select(d => d.Id));
+            }
+            new MicrophoneCheckWindow(targets, ConfigurationUnchanged) { Owner = this }.ShowDialog();
+        }
         catch (Exception ex) { StatusText.Text = $"Microphone check unavailable: {ex.Message}"; }
         finally { _microphoneCheckOpen = false; }
     }

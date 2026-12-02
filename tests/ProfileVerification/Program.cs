@@ -104,6 +104,19 @@ try
     Check(AcousticRepeat.Summarize([trial,trial,trial with { StartBracketMs=10.1 }])==null,"start uncertainty");
     Check(AcousticRepeat.Summarize([trial,trial,trial with { Score=double.NaN }])==null,"nonfinite trial");
     Check(AcousticRepeat.Summarize([trial,trial,trial with { Samples=16001 }])==null,"out of search window");
+    var fastSpeaker = new DelayPreviewInput("usb","Logitech",false,65);
+    var slowSpeaker = new DelayPreviewInput("bt","Lenovo",false,210);
+    var middleSpeaker = new DelayPreviewInput("hdmi","Monitor",false,95);
+    var delayPreview = DelayPreview.Build([fastSpeaker,slowSpeaker,middleSpeaker]);
+    Check(delayPreview.Error==null && delayPreview.Rows.Select(d=>d.ExtraDelayMs).SequenceEqual(new[]{0,115,145}),"relative suggestions");
+    Check(DelayPreview.Build([fastSpeaker with { Direct=true },slowSpeaker]).Error!=null,"fast direct speaker cannot delay");
+    Check(DelayPreview.Build([fastSpeaker,slowSpeaker with { Direct=true }]).Error==null,"slow direct reference");
+    Check(DelayPreview.Build([fastSpeaker,slowSpeaker with { ArrivalMs=565 }]).Error==null,"500 ms cap inclusive");
+    Check(DelayPreview.Build([fastSpeaker,slowSpeaker with { ArrivalMs=565.125 }]).Error!=null,"500 ms cap exceeded");
+    Check(DelayPreview.Build([fastSpeaker,fastSpeaker with { Id="USB" }]).Error!=null,"duplicate endpoints");
+    Check(DelayPreview.Build([fastSpeaker]).Error!=null,"incomplete comparison");
+    Check(DelayPreview.Build([fastSpeaker,slowSpeaker with { ArrivalMs=double.NaN }]).Error!=null,"invalid arrival");
+    Check(DelayPreview.Build([fastSpeaker with { Direct=true },slowSpeaker with { Direct=true }]).Error!=null,"ambiguous direct sources");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
