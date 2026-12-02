@@ -205,6 +205,23 @@ try
     Check(decision.Ppm==-25,"shrinking queue slows down");
     Check(shrink.Add(new(16000,3,48000,2400,48000,0,0,0)).Ppm==0,"renderer replacement resets");
     Check(shrink.Add(new(20000,3,48000,2400,48000,0,0,0)).Ppm==0,"sampling gap resets");
+    string releaseJson=System.Text.Json.JsonSerializer.Serialize(new[]{new{draft=false,tag_name="v1.2.0-preview.9",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip.sha256",size=66L}}},new{draft=false,tag_name="v1.2.0-preview.25",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip.sha256",size=66L}}}});
+    Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.8")?.Version=="1.2.0-preview.25","numeric latest release selection");
+    Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.25")==null,"current version not offered");
+    var offlineZip=Path.Combine(root,"WaveSyncEnhanced-1.2.0-preview.26-win-x64.zip");
+    using(var z=System.IO.Compression.ZipFile.Open(offlineZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        foreach(var name in new[]{"WaveSyncEnhanced.exe","WaveSyncEngine.dll"})
+        {using var writer=new StreamWriter(z.CreateEntry(name).Open());writer.Write("synthetic test file");}
+    }
+    var offlineHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(offlineZip)));
+    var installRoot=Path.Combine(root,"offline-versions");
+    var offlineExe=ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.25",installRoot).GetAwaiter().GetResult();
+    Check(File.Exists(offlineExe)&&File.Exists(Path.Combine(Path.GetDirectoryName(offlineExe)!,"WaveSyncEngine.dll")),"offline package staged with both files");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
+    Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
+
