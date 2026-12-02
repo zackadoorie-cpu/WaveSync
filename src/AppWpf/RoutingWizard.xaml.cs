@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.IO;
 using System.Windows;
 
 namespace WaveSync.Wpf;
@@ -10,10 +11,14 @@ public partial class RoutingWizard : Window
     private readonly Func<RoutingEndpoint[]?> _refresh;
     private RoutingEndpoint[] _endpoints = [];
     private string? _restoreId;
+    private readonly RoutingRecoveryStore _recovery = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "routing-recovery.json"));
+    private RoutingRecoveryRecord? _remembered;
     internal RoutingWizard(Func<RoutingEndpoint[]?> refresh)
     {
         InitializeComponent();
         _refresh = refresh;
+        try { _remembered = _recovery.Load(); _restoreId = _remembered?.Id; }
+        catch (Exception ex) { SwitchResult.Text = $"Saved restore preference unavailable: {ex.Message}. Choose a physical device manually."; }
         RefreshStatus();
         Activated += (_, _) => RefreshStatus();
     }
@@ -31,7 +36,11 @@ public partial class RoutingWizard : Window
             var selectedId = (RestoreBox.SelectedItem as RoutingEndpoint)?.Id ?? _restoreId;
             var physical = endpoints.Where(d => !RoutingSetup.IsCableInput(d.Name)).ToArray();
             RestoreBox.ItemsSource = physical;
-            RestoreBox.SelectedItem = physical.FirstOrDefault(d => d.Id == selectedId);
+            RestoreBox.SelectedItem = physical.FirstOrDefault(d => string.Equals(d.Id, selectedId, StringComparison.OrdinalIgnoreCase));
+            var remembered = RoutingRecoveryStore.Find(_remembered, endpoints);
+            RecoveryText.Text = _remembered == null ? "No saved restore device. Choose a physical output when restoring."
+                : remembered != null ? $"Remembered direct playback: {remembered.Name}"
+                : $"Previous output ({_remembered.Name}) is disconnected or unavailable. Choose another active physical device.";
             EnableFullBtn.IsEnabled = state.Stage == RoutingStage.SelectCable && state.CableCount == 1;
             RestoreBtn.IsEnabled = state.Stage == RoutingStage.ManagedReady && physical.Length > 0;
             RestoreBox.IsEnabled = RestoreBtn.IsEnabled;
@@ -56,7 +65,7 @@ public partial class RoutingWizard : Window
             EnableFullBtn.IsEnabled = RestoreBtn.IsEnabled = RestoreBox.IsEnabled = false;
             StageText.Text = "Detection unavailable";
             DefaultText.Text = CountText.Text = "";
-            InstallText.Text = SwitchText.Text = ReadyText.Text = "";
+            InstallText.Text = SwitchText.Text = ReadyText.Text = RecoveryText.Text = "";
             ErrorText.Text = ex.Message;
         }
     }
@@ -91,8 +100,16 @@ public partial class RoutingWizard : Window
         if(System.Windows.MessageBox.Show($"Change all Windows playback defaults (including communications) from {current.Name} to {target.Name}?\n\n{detail}\n\nNo recording defaults or saved profiles will change.","Speaker routing",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         try
         {
+            // Save the escape route BEFORE attempting any change; if persistence
+            // fails, use the manual Windows route rather than lose recovery.
+            if(managed)
+            {
+                _recovery.Remember(current);
+                _remembered = _recovery.Load();
+                _restoreId=current.Id;
+            }
             WindowsPlaybackPolicy.Switch(current.Id,target.Id);
-            if(managed)_restoreId=current.Id;
+            if(!managed) _restoreId=target.Id;
             RefreshStatus();
             SwitchResult.Text=_endpoints.Any(d=>d.IsDefault&&d.Id==target.Id)
                 ? (managed?"Full speaker control source selected. Return to speakers and start when ready.":"Direct playback restored.")
