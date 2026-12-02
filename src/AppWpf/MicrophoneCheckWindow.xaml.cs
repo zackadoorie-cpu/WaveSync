@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using WaveSync.Interop;
@@ -11,12 +12,15 @@ internal sealed record SpeakerProbeTarget(string Id, string Name);
 public partial class MicrophoneCheckWindow : Window
 {
     private bool _busy;
+    private bool _cancelRepeat;
+    private readonly Dictionary<string, (string Name, AcousticSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
     internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers)
     {
         InitializeComponent();
         SpeakerBox.ItemsSource = speakers;
         SpeakerBox.SelectedIndex = -1;
         Refresh();
+        MicBox.SelectionChanged += (_, _) => ClearSummary();
         Closing += (_, e) => { if (_busy) e.Cancel = true; };
     }
     private void Refresh()
@@ -58,7 +62,7 @@ public partial class MicrophoneCheckWindow : Window
         finally { _busy = false; SetControls(true); }
     }
     private void SetControls(bool enabled) =>
-        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = enabled;
+        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = RepeatBtn.IsEnabled = ClearSummaryBtn.IsEnabled = enabled;
 
     private async void OnSpeakerTest(object sender, RoutedEventArgs e)
     {
@@ -97,5 +101,76 @@ public partial class MicrophoneCheckWindow : Window
         catch (Exception ex) { MeasureResult.Text = $"Measurement failed: {ex.Message}"; }
         finally { _busy = false; SetControls(true); }
     }
+    private void ClearSummary()
+    {
+        _summaries.Clear();
+        SummaryText.Text = "No stable results.";
+        RepeatResult.Text = "No repeatability result yet.";
+        RepeatProgress.Value = 0;
+    }
+
+    private void UpdateSummary()
+    {
+        SummaryText.Text = _summaries.Count == 0 ? "No stable results." :
+            string.Join("\n", _summaries.Values.OrderBy(v => v.Summary.MedianMs).Select(v =>
+                $"{v.Name}: {v.Summary.MedianMs:F1} ms (spread {v.Summary.SpreadMs:F1} ms)"));
+    }
+
+    private void OnClearSummary(object sender, RoutedEventArgs e) => ClearSummary();
+    private void OnCancelRepeat(object sender, RoutedEventArgs e)
+    {
+        _cancelRepeat = true;
+        CancelRepeatBtn.IsEnabled = false;
+        RepeatResult.Text = "Cancelling after the active trial returns. No result will be retained.";
+    }
+
+    private async void OnRepeat(object sender, RoutedEventArgs e)
+    {
+        if (_busy || SpeakerBox.SelectedItem is not SpeakerProbeTarget target || MicBox.SelectedItem is not AudioEngineNative.MicInfo mic)
+        { RepeatResult.Text = "Select a physical speaker and microphone."; return; }
+        if (mic.Name.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase) || mic.Name.Contains("Stereo Mix", StringComparison.OrdinalIgnoreCase))
+        { RepeatResult.Text = "Choose a physical microphone, not a loopback input."; return; }
+        if (System.Windows.MessageBox.Show($"Play three quiet chirps on {target.Name}, capturing {mic.Name} briefly for each trial? Lower playback volume, pause other audio, disable monitoring, and keep the mic still. No audio is saved or sent. No delays change.", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _busy = true;
+        _cancelRepeat = false;
+        SetControls(false);
+        CancelRepeatBtn.IsEnabled = true;
+        RepeatProgress.Value = 0;
+        _summaries.Remove(target.Id);
+        UpdateSummary();
+        try
+        {
+            var trials = new List<AcousticTrial>();
+            for (int i = 0; i < AcousticRepeat.TrialCount; i++)
+            {
+                if (_cancelRepeat) break;
+                RepeatResult.Text = $"Trial {i + 1} of {AcousticRepeat.TrialCount} · keep the room quiet.";
+                var result = await Task.Run(() => { var code = AudioEngineNative.MeasureSpeaker(target.Id, mic.Id, out var report); return (code, report); });
+                if (_cancelRepeat) break;
+                if (result.code != 0 || result.report.Accepted != 1)
+                {
+                    RepeatResult.Text = $"Trial {i + 1} rejected ({(result.code == 0 ? "unreliable chirp" : $"error {result.code}")}). No stable result retained. Check the mic, device and room.";
+                    return;
+                }
+                var r = result.report;
+                trials.Add(new(r.LagSamples, r.Score, r.CompetingScore, r.StartBracketMs));
+                RepeatProgress.Value = i + 1;
+                if (i + 1 < AcousticRepeat.TrialCount) await Task.Delay(500);
+            }
+            if (_cancelRepeat) { RepeatResult.Text = "Cancelled. No result retained; microphone is off."; return; }
+            var summary = AcousticRepeat.Summarize(trials);
+            if (summary == null)
+            {
+                RepeatResult.Text = "Repeatability check failed: arrival estimates differ by more than 12 ms or confidence/timing is insufficient. No stable result retained.";
+                return;
+            }
+            _summaries[target.Id] = (target.Name, summary);
+            UpdateSummary();
+            RepeatResult.Text = $"Stable test-stream estimate: {summary.MedianMs:F1} ms\nTrial spread: {summary.SpreadMs:F1} ms · Lowest correlation: {summary.WorstCorrelation:F2}\nLargest software start bracket: {summary.WorstStartBracketMs:F2} ms\nDiagnostic only. Full streaming-path latency remains unmeasured. No delays changed.";
+        }
+        catch (Exception ex) { RepeatResult.Text = $"Repeatability check failed: {ex.Message}"; }
+        finally { _busy = false; CancelRepeatBtn.IsEnabled = false; SetControls(true); }
+    }
+
     private void OnDone(object sender, RoutedEventArgs e) => Close();
 }

@@ -27,6 +27,18 @@
         <TextBlock Text="Select the physical microphone and speaker above. Keep the room quiet, microphone stationary, and device volume low. One chirp and a brief microphone capture estimate arrival relative to the test stream start. No delay changes." TextWrapping="Wrap" Margin="0,6,0,8"/>
         <Button Name="MeasureBtn" Content="Measure acoustic arrival" Click="OnMeasure" Padding="10,7" HorizontalAlignment="Left"/>
         <TextBlock Name="MeasureResult" Text="No measurement yet." TextWrapping="Wrap" Margin="0,7,0,0"/>
+        <Separator Margin="0,12,0,8"/>
+        <TextBlock Text="Repeatability check" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="Three independent chirps per selected speaker. Rejects ambiguous or inconsistent arrival estimates. Cancel stops between trials, not during an active native measurement." TextWrapping="Wrap" Margin="0,6,0,8"/>
+        <WrapPanel>
+            <Button Name="RepeatBtn" Content="Run 3 measurements" Click="OnRepeat" Padding="10,7" Margin="0,0,8,0"/>
+            <Button Name="CancelRepeatBtn" Content="Cancel remaining trials" Click="OnCancelRepeat" IsEnabled="False" Padding="10,7"/>
+        </WrapPanel>
+        <ProgressBar Name="RepeatProgress" Minimum="0" Maximum="3" Height="8" Margin="0,8,0,4"/>
+        <TextBlock Name="RepeatResult" Text="No repeatability result yet." TextWrapping="Wrap"/>
+        <TextBlock Text="Session results (same microphone; keep its position and volume unchanged)" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,5"/>
+        <TextBlock Name="SummaryText" Text="No stable results." TextWrapping="Wrap"/>
+        <Button Name="ClearSummaryBtn" Content="Clear results" Click="OnClearSummary" Padding="10,7" HorizontalAlignment="Left" Margin="0,6,0,0"/>
         <Button Name="DoneBtn" Content="Close" Click="OnDone" Padding="10,7" HorizontalAlignment="Right" Margin="0,14,0,0"/>
     </StackPanel></ScrollViewer>
 </Window>

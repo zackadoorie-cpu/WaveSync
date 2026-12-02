@@ -94,6 +94,16 @@ try
     File.WriteAllText(recoveryPath,"{\"Version\":2,\"Id\":\"usb\",\"Name\":\"Logitech\"}");
     Reject(()=>recovery.Load());
     Check(!Directory.EnumerateFiles(root,"*.tmp").Any(),"no temporary recovery files");
+    var trial = new AcousticTrial(800,.9,.2,2);
+    var summary = AcousticRepeat.Summarize([trial, trial with { Samples=820 }, trial with { Samples=810 }]);
+    Check(summary?.MedianMs==101.25 && summary.SpreadMs==2.5,"repeat median and spread");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { Samples=896 }])!=null,"12 ms boundary");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { Samples=897 }])==null,"unstable arrival rejected");
+    Check(AcousticRepeat.Summarize([trial,trial])==null,"incomplete trials");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { Score=.61,Competing=.59 }])==null,"ambiguous trial");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { StartBracketMs=10.1 }])==null,"start uncertainty");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { Score=double.NaN }])==null,"nonfinite trial");
+    Check(AcousticRepeat.Summarize([trial,trial,trial with { Samples=16001 }])==null,"out of search window");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
