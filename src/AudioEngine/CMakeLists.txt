@@ -71,3 +71,7 @@ add_test(NAME RingBufferTests COMMAND WaveSyncRingBufferTests)
 set_target_properties(WaveSyncRingBufferTests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+
+add_executable(WaveSyncSpeakerFilterTests tests/speaker_filter_tests.cpp)
+target_include_directories(WaveSyncSpeakerFilterTests PRIVATE src)
+add_test(NAME SpeakerFilterTests COMMAND WaveSyncSpeakerFilterTests)
