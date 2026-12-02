@@ -212,7 +212,8 @@
                     <ComboBox Name="ProfileBox" Width="190" IsEditable="True" Margin="0,0,8,0" AutomationProperties.Name="Profile name"/>
                     <Button Content="Save" Click="OnSaveProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
                     <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                    <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}"/>
+                    <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                    <Button Content="Startup settings…" Click="OnStartupSettings" Style="{StaticResource GhostButton}"/>
                 </WrapPanel>
                 <WrapPanel Margin="0,7,0,0">
                     <Button Content="Unlock default speaker DSP…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>

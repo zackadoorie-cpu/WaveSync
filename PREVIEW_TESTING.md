@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.21 — hardware test
+# WaveSync Enhanced 1.2.0-preview.22 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -73,3 +73,6 @@ Tone EQ enable and all three bands use two-way immediate model bindings. High-pa
 
 ## Preview 21 — output queue diagnostics
 During ordinary playback, each selected managed renderer shows approximate software queued milliseconds, underruns, overruns and a smoothed 30-second queue trend. Samples are read under engine lifecycle lock using existing atomic counters; no audio sample processing or correction is added. A renderer replacement, delay edit, buffer fault or sampling gap restarts observation. Direct Windows playback cannot report a WaveSync queue. Test long playback with wired and Bluetooth, changing delay, stopping, reconnecting and switching profiles. A trend is not hardware clock drift or acoustic latency; silence, capture scheduling and buffer behavior affect it. No profile changes or automatic timing adjustment.
+
+## Preview 22 — Windows startup
+Startup settings lets the current user explicitly register/remove one HKCU Run entry and choose normal window or tray-only launch. Disabled by default; no automatic playback, mic use, profile load or routing changes. Windows Startup Apps approval is separate and not overridden. The app uses a per-session mutex to avoid duplicate instances among versions with this feature. Updates launched through this version use a bounded handoff wait and retarget only the existing recognized startup entry for the running executable, preserving minimized preference. If migration fails, reapply Startup settings in the new version. Test enabling/disabling, paths with spaces, sign out/in, visible/tray-only launch, tray exit, duplicate launch, side-by-side updates, and Windows Startup Apps disable. CI tests command formatting and builds, not actual sign-in or registry changes.

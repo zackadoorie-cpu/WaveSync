@@ -1,0 +1,18 @@
+<Window x:Class="WaveSync.Wpf.StartupSettingsWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Startup settings" Width="475" SizeToContent="Height" ResizeMode="NoResize"
+ WindowStartupLocation="CenterOwner" Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+ <StackPanel Margin="24">
+  <TextBlock Text="Windows startup" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,14"/>
+  <CheckBox Name="StartBox" Content="Start WaveSync when I sign in to Windows" Foreground="{StaticResource TextBrush}" Margin="0,0,0,10" Click="OnStartChanged"/>
+  <CheckBox Name="MinimizedBox" Content="Launch minimized to the system tray" Foreground="{StaticResource TextBrush}" Margin="18,0,0,14"/>
+  <TextBlock Text="WaveSync launches idle. Audio playback and Windows default routing are not changed automatically. No administrator access is required." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+  <TextBlock Name="RegistrationText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+  <TextBlock Text="Windows Settings → Apps → Startup can independently disable registered apps. This setting does not override that choice." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,18"/>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button Name="ApplyBtn" Content="Apply" Click="OnApply" Padding="16,7" Margin="0,0,8,0"/>
+   <Button Content="Cancel" IsCancel="True" Padding="16,7"/>
+  </StackPanel>
+ </StackPanel>
+</Window>
