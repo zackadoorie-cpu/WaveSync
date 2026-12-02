@@ -220,7 +220,7 @@
                     <Button Name="UndoTrialBtn" Content="Undo AutoSync" Click="OnUndoTrial" IsEnabled="False" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
                     <TextBlock Name="RoutingText" Text="Direct mode" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </WrapPanel>
-                <TextBlock Text="Stop before loading profiles. Use speaker routing setup to unlock DSP on your default speaker." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                <TextBlock Text="Profiles restore enabled/disabled physical speakers and all WaveSync enhancements. Managed routing allows any speaker combination." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="DevicesList">
@@ -247,7 +247,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <CheckBox Grid.Column="0"
-                                          IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsSecondary}"
+                                          IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}"
                                           Style="{StaticResource QuietCheckBox}"
                                           VerticalAlignment="Center"
                                           Margin="0,0,14,0"

@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.17 — hardware test
+# WaveSync Enhanced 1.2.0-preview.18 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -61,3 +61,6 @@ With VB-CABLE as Windows default and monitoring disabled, stop ordinary multi-ou
 
 ## Preview 17
 With managed routing, measure all selected speakers using repeated managed path, calculate preview, choose Review and try managed delays. Verify decline changes nothing. Confirm and check main slider values, start manually, listen, stop and choose Undo AutoSync. Test source/selection change and later manual delay edit; undo should refuse rather than overwrite. Test another confirmed trial replaces the previous undo record. Saved profiles unchanged unless explicitly saved. Undo is session-only. Hardware timing remains experimental.
+
+## Preview 18 — exact speaker profiles
+Save the currently visible physical endpoints and every WaveSync gain/delay/filter/EQ/dynamics/leveling setting. Virtual sources and disconnected session-only endpoints are excluded from new snapshots; existing saved profiles remain readable. Loading while running asks to stop, never auto-starts. Unknown/new devices remain off after profile load. Direct Windows playback remains physically on even when excluded by the saved profile; the app retains the intended selection, warns, and offers routing setup instead of changing system defaults automatically. Switching to managed routing restores the intended selection without reloading. Direct system master volume is not restored by profiles; managed gain and delay are preserved when a device becomes direct temporarily. Test Logitech-only, Lenovo-only, both, all enhancements off, profile switch, refresh/reconnect, missing devices and managed/direct transitions. No system routing changes without explicit consent.

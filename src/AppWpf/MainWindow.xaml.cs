@@ -121,8 +121,12 @@ public partial class MainWindow : Window
 
     private void RememberDevices()
     {
-        foreach (var d in Devices)
-            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode, d.Leveling);
+        foreach (var d in Devices.Where(d => !d.IsVirtualCable))
+        {
+            _deviceMemory.TryGetValue(d.Id, out var prior);
+            var visible = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode, d.Leveling);
+            _deviceMemory[d.Id] = ProfileSelection.Remember(visible, prior, d.IsDefault, d.RequestedSelected);
+        }
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -133,11 +137,12 @@ public partial class MainWindow : Window
             var old = _profiles.Load().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
             if (old != null && MessageBox.Show($"Replace profile {old.Name}?", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             RememberDevices();
-            var saved = new Dictionary<string, ProfileDevice>(StringComparer.OrdinalIgnoreCase);
-            foreach (var d in _deviceMemory.Values) saved[d.Id] = d;
-            _profiles.Save(new SpeakerProfile(name, saved.Values.ToArray()));
+            // Save an exact snapshot of visible physical endpoints, not stale
+            // disconnected selections or the virtual source.
+            var saved = ProfileSelection.Snapshot(Devices.Where(d => !d.IsVirtualCable).Select(d => _deviceMemory[d.Id]));
+            _profiles.Save(new SpeakerProfile(name, saved));
             RefreshProfileNames(name);
-            StatusText.Text = $"Saved profile: {name}";
+            StatusText.Text = $"Saved {name}: {saved.Count(d => d.Selected)} enabled, {saved.Count(d => !d.Selected)} disabled. Enhancements included.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not saved", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -146,8 +151,9 @@ public partial class MainWindow : Window
     {
         if (_service.IsRunning)
         {
-            MessageBox.Show("Stop multi-output before loading a profile.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            if (MessageBox.Show("Stop multi-output and load the saved speaker configuration? Playback will stay stopped until you start it again.", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try { _service.Stop(); _managedSessionSource = null; SetIdleUi("Stopped for profile load."); }
+            catch (Exception ex) { StatusText.Text = $"Could not stop playback: {ex.Message}"; return; }
         }
         try
         {
@@ -156,7 +162,7 @@ public partial class MainWindow : Window
             var previous = new Dictionary<string, ProfileDevice>(_deviceMemory, StringComparer.OrdinalIgnoreCase);
             var previouslyLoaded = _profileLoaded;
             _deviceMemory.Clear();
-            foreach (var d in p.Devices) _deviceMemory[d.Id] = d;
+            foreach (var d in ProfileSelection.Snapshot(p.Devices)) _deviceMemory[d.Id] = d;
             _profileLoaded = true;
             if (!LoadDevices(remember: false))
             {
@@ -166,8 +172,15 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Device refresh failed. Profile not applied.");
             }
             var available = Devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var missing = p.Devices.Count(d => d.Selected && !available.Contains(d.Id));
-            StatusText.Text = $"Loaded {p.Name}. {missing} selected device(s) missing. Start when ready.";
+            var missing = ProfileSelection.Snapshot(p.Devices).Count(d => d.Selected && !available.Contains(d.Id));
+            _lastDelayTrial = null;
+            UndoTrialBtn.IsEnabled = false;
+            var conflict = Devices.FirstOrDefault(d => ProfileSelection.DirectConflict(d.IsDefault, d.IsVirtualCable, d.RequestedSelected));
+            StatusText.Text = conflict != null
+                ? $"Loaded {p.Name}. Windows still plays {conflict.Name} directly. Managed routing required to exclude it."
+                : $"Loaded {p.Name}: {Devices.Count(d => !d.IsVirtualCable && d.RequestedSelected)} enabled; {missing} selected device(s) missing. Start when ready.";
+            if (conflict != null && MessageBox.Show($"The profile excludes {conflict.Name}, but Windows currently sends audio directly to it. Your saved selection is retained. To hear only the requested speakers, enable managed routing (VB-CABLE) or change the Windows default to a requested speaker. Open routing setup?", "Profile routing", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                OnManagedRouting(this, new RoutedEventArgs());
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -220,7 +233,8 @@ public partial class MainWindow : Window
             {
                 bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
                 bool virtualCable = RoutingSetup.IsCableInput(dev.Name);
-                bool isSelected = dev.IsDefault || (!virtualCable && (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2)));
+                bool requested = ProfileSelection.Requested(prev, dev.IsDefault, virtualCable, _profileLoaded, _initialEnumeration && Devices.Count < 2);
+                bool isSelected = ProfileSelection.DisplaySelected(requested, dev.IsDefault, virtualCable);
                 double vol = known ? prev!.Volume : 100;
                 double delay = dev.IsDefault ? 0 : (known ? prev!.Delay : 0);
                 bool canVolume = true;
@@ -238,6 +252,7 @@ public partial class MainWindow : Window
                     IsVirtualCable = virtualCable,
                     CanAdjustVolume = canVolume && !virtualCable,
                     IsSelected = isSelected,
+                    DirectRequestedSelection = requested,
                     VolumePercent = vol,
                     DelayMs = delay,
                     HighPassHz = known ? prev!.HighPassHz : 0,
@@ -258,7 +273,10 @@ public partial class MainWindow : Window
                     : $"{Devices.Count} devices — select and start.";
                 StatusText.Foreground = MutedTextBrush;
             }
-            RoutingText.Text = GetRoutingSnapshot().Status;
+            var directConflict = Devices.FirstOrDefault(d => ProfileSelection.DirectConflict(d.IsDefault,d.IsVirtualCable,d.RequestedSelected));
+            RoutingText.Text = directConflict == null ? GetRoutingSnapshot().Status : "Profile excludes Windows default · enable managed routing";
+            if (directConflict != null && !_service.IsRunning)
+                StatusText.Text = $"Windows still plays {directConflict.Name} directly; saved profile selection retained.";
             _initialEnumeration = false;
             return true;
         }
@@ -504,7 +522,7 @@ public partial class MainWindow : Window
 
     private void OnEqToggle(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.CheckBox cb || cb.DataContext is not DeviceItem item) return;
+        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.CheckBox cb || cb.DataContext is not DeviceItem item || !item.IsSecondary) return;
         item.EqEnabled = cb.IsChecked == true;
         TryLiveEq(item);
     }
@@ -539,8 +557,10 @@ public partial class MainWindow : Window
 
     private void OnHighPassChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
-            item.HighPassHz = (int)Math.Round(e.NewValue);
+        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.Slider slider ||
+            slider.DataContext is not DeviceItem item || !item.IsSecondary || !slider.IsLoaded ||
+            (!slider.IsKeyboardFocusWithin && !slider.IsMouseCaptureWithin)) return;
+        item.HighPassHz = (int)Math.Round(e.NewValue);
         OnFilterChanged(sender, e);
     }
 
@@ -560,15 +580,19 @@ public partial class MainWindow : Window
             if (!_service.IsRunning)
             {
                 if (!LoadDevices()) return;
+                var source = Devices.FirstOrDefault(d => d.IsDefault);
+                if (source == null) throw new InvalidOperationException("No Windows default playback source found. Refresh devices.");
+                if (ProfileSelection.DirectConflict(source.IsDefault,source.IsVirtualCable,source.RequestedSelected))
+                {
+                    MessageBox.Show("The current profile excludes the Windows default speaker, which WaveSync cannot silence in direct mode. Enable managed routing or change the Windows default to a requested speaker.", "Profile routing", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
                 var selected = Devices.Where(d => d.IsSelected && d.IsSecondary).ToList();
                 if (selected.Count == 0)
                 {
-                    MessageBox.Show("Select at least one secondary output. The default device already plays through Windows.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(source.IsVirtualCable ? "No physical speakers selected. Enable a speaker before starting." : "Only the Windows default speaker is selected. It already plays directly; no multi-output stream is needed.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-
-                var source = Devices.FirstOrDefault(d => d.IsDefault);
-                if (source == null) throw new InvalidOperationException("No Windows default playback source found. Refresh devices.");
                 if (source.IsVirtualCable && MessageBox.Show("Use CABLE Input as a silent source? Confirm that CABLE Output listening/monitoring is disabled. All sound will be routed only to the selected speakers while WaveSync is running.", "Managed routing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 // Clear stale native selections left by an earlier failed start.
                 _service.Stop();
@@ -694,13 +718,15 @@ public class DeviceItem : INotifyPropertyChanged
     public bool IsDefault { get; set; }
 
     public bool IsVirtualCable { get; set; }
+    public bool DirectRequestedSelection { get; set; }
+    public bool RequestedSelected => !IsVirtualCable && (IsDefault ? DirectRequestedSelection : IsSelected);
     public bool IsSecondary => !IsDefault && !IsVirtualCable;
     public bool CanAdjustVolume { get; set; } = true;
     public string VolumeHint => IsDefault ? "Windows master volume (all apps on this endpoint)." : "WaveSync output gain.";
     public string DelayLabel => IsDefault ? "Direct" : "Delay";
     public string DelayDisplay => IsDefault ? "—" : $"{DelayMs:0}";
 
-    public string RoleLabel => IsVirtualCable ? (IsDefault ? "Virtual source · no speaker output" : "Virtual source · select in Windows") : IsDefault ? (CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
+    public string RoleLabel => IsVirtualCable ? (IsDefault ? "Virtual source · no speaker output" : "Virtual source · select in Windows") : IsDefault ? (!DirectRequestedSelection ? "Windows direct · excluded by profile" : CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
 
     public string BadgeText => IsVirtualCable ? "Source" : IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
 

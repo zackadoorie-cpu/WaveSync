@@ -127,6 +127,27 @@ try
     Check(!CalibrationTrial.Matches(receipt,"cable",appliedTrial.Select(d=>d.Id=="usb"?d with { DelayMs=d.DelayMs+1 }:d).ToArray(),true),"later edit rejects undo");
     try { CalibrationTrial.Prepare("cable",currentTrial,delayPreview.Rows.Select(d=>d with { Direct=true }).ToArray()); throw new Exception("direct trial accepted"); } catch(InvalidOperationException) {}
     try { CalibrationTrial.Prepare("cable",currentTrial,delayPreview.Rows.Select(d=>d with { ExtraDelayMs=501 }).ToArray()); throw new Exception("invalid trial accepted"); } catch(InvalidOperationException) {}
+    var onlyUsb = filtered with { Id="usb", Name="Logitech", Selected=true, Protect=false, EqEnabled=false, DynamicsMode=0, Leveling=false, HighPassHz=0 };
+    var offBt = filtered with { Id="bt", Name="Lenovo", Selected=false };
+    store.Save(new("USB only",[onlyUsb,offBt]));
+    var exact = store.Load().Single(p=>p.Name=="USB only");
+    Check(exact.Devices.SequenceEqual(new[]{onlyUsb,offBt}),"exact selection and bypass round trip");
+    Check(ProfileSelection.Requested(onlyUsb,false,false,true,false),"saved enabled");
+    Check(!ProfileSelection.Requested(offBt,true,false,true,false),"direct default desired off survives");
+    Check(ProfileSelection.DisplaySelected(false,true,false),"direct default physically active");
+    Check(ProfileSelection.DirectConflict(true,false,false),"direct conflict detected");
+    Check(!ProfileSelection.Requested(null,false,false,true,true),"unknown endpoint off after load");
+    Check(!ProfileSelection.Requested(null,true,false,true,true),"unknown default not silently requested");
+    Check(!ProfileSelection.Requested(onlyUsb,true,true,true,false),"virtual source never a desired speaker");
+    Check(ProfileSelection.Requested(null,true,false,false,true),"initial direct default requested");
+    var directMemory = ProfileSelection.Remember(offBt with { Selected=true,Volume=70,Delay=0 },offBt,true,false);
+    Check(directMemory==offBt,"direct refresh preserves requested off and managed settings");
+    Check(!ProfileSelection.Requested(directMemory,false,false,true,false),"managed transition keeps excluded Lenovo off");
+    var savedNow = ProfileSelection.Snapshot([onlyUsb,offBt,new("cable","CABLE Input (VB-Audio Virtual Cable)",true,100,0)]);
+    Check(savedNow.SequenceEqual(new[]{onlyUsb,offBt}),"virtual source excluded from snapshot");
+    store.Save(new("Lenovo only",[onlyUsb with { Selected=false },offBt with { Selected=true, EqEnabled=false,Protect=false,DynamicsMode=0,Leveling=false,HighPassHz=0 }]));
+    var swapped=store.Load().Single(p=>p.Name=="Lenovo only");
+    Check(!swapped.Devices[0].Selected && swapped.Devices[1].Selected && !swapped.Devices[1].EqEnabled && !swapped.Devices[1].Protect && !swapped.Devices[1].Leveling && swapped.Devices[1].DynamicsMode==0 && swapped.Devices[1].HighPassHz==0,"switch exact speaker and all bypass states");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
