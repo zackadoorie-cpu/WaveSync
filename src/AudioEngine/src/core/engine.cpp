@@ -581,6 +581,23 @@ WaveSyncResult Engine::get_delay(const char* device_id, uint32_t* out_delay_ms) 
     return WAVESYNC_ERROR_NOT_FOUND;
 }
 
+WaveSyncResult Engine::get_output_health(const char* id,WaveSyncOutputHealth* health) {
+    if (!id || !*id || !health) return WAVESYNC_ERROR_INVALID_ARG;
+    *health = {};
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!running_.load(std::memory_order_acquire)) return WAVESYNC_ERROR_NOT_RUNNING;
+    auto* output = find_output(utf8_to_wide(id));
+    if (!output || !output->is_running()) return WAVESYNC_ERROR_NOT_FOUND;
+    health->sample_rate = output->sample_rate();
+    health->queued_frames = output->queued_frames();
+    health->capacity_frames = output->capacity_frames();
+    health->delay_ms = output->get_delay_ms();
+    health->generation = output->generation();
+    health->underruns = output->underruns();
+    health->overruns = output->overruns();
+    return WAVESYNC_OK;
+}
+
 WaveSyncResult Engine::get_status(WaveSyncEngineStatus* status) {
     if (!status) return WAVESYNC_ERROR_INVALID_ARG;
 

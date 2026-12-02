@@ -73,10 +73,16 @@ public:
 
     uint64_t underruns() const { return underruns_.load(std::memory_order_relaxed); }
     uint64_t overruns() const;
+    uint32_t queued_frames() const { return buffer_ ? buffer_->available_read() : 0; }
+    uint32_t capacity_frames() const { return buffer_ ? buffer_->capacity_frames() : 0; }
+    uint32_t sample_rate() const { return sample_rate_; }
+    uint64_t generation() const { return generation_; }
 
 private:
     void render_thread_func();
 
+    inline static std::atomic<uint64_t> next_generation_{1};
+    const uint64_t generation_ = next_generation_.fetch_add(1,std::memory_order_relaxed);
     std::wstring device_id_;
     std::unique_ptr<RingBuffer> buffer_;
 

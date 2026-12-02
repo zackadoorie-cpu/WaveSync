@@ -152,6 +152,18 @@ try
     Check(TrayProfiles.MenuLabel("A & B")=="A && B","literal ampersand in tray menu");
     Check(TrayProfiles.Find(store.Load(),"usb ONLY").Name=="USB only","case insensitive tray selection");
     try { TrayProfiles.Find(store.Load(),"deleted profile");throw new Exception("missing profile accepted"); } catch(InvalidOperationException) {}
+    var queueTrend = new QueueTrend();
+    QueueReport? queueReport = null;
+    for (int i=0;i<=60;i++) queueReport=queueTrend.Add(new(i*500,1,48000,(uint)(2400+i*20),48000,0,2,0));
+    Check(queueReport?.ChangeMs>20 && queueReport.State=="queue growing","queue growth over 30 seconds");
+    Check(queueTrend.Add(new(30500,1,48000,3600,48000,0,3,0))?.ChangeMs==null,"dropout invalidates trend");
+    Check(queueTrend.Add(new(31000,2,48000,3600,48000,0,0,0))?.ChangeMs==null,"renderer replacement invalidates trend");
+    Check(queueTrend.Add(new(31500,2,48000,3600,48000,100,0,0))?.ChangeMs==null,"delay edit invalidates trend");
+    Check(queueTrend.Add(new(32000,2,0,3600,48000,100,0,0))==null,"invalid rate rejected");
+    var steadyQueue=new QueueTrend();
+    for(int i=0;i<=60;i++) queueReport=steadyQueue.Add(new(i*500,3,48000,2400,48000,0,0,0));
+    Check(queueReport?.ChangeMs==0&&queueReport.State=="roughly steady","steady queue");
+    Check(steadyQueue.Add(new(34000,3,48000,2400,48000,0,0,0))?.ChangeMs==null,"sampling gap resets trend");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

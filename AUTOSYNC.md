@@ -36,3 +36,6 @@ Opt-in repeated measurement through the active standard VB-CABLE default, using 
 
 ## Preview 17 — reversible listening trial
 Only an explicitly requested, valid managed-path preview enables review and try. Capture current delays and show exact before/after absolute settings. Recheck source, selected IDs and prior delay values after confirmation while playback is stopped. Update UI/in-memory settings only; no automatic playback or profile save. One session-only undo receipt is retained in main window, replaced only on another confirmed trial; undo refuses if source, selected IDs or any applied delay differs. Stop playback to undo. Not calibrated simultaneous timing; user must listen and verify. No durable history or automatic correction.
+
+## Preview 21 — queue health observation
+Read-only per-output software ring-buffer occupancy and counters, sampled at existing 500 ms UI telemetry interval. Approximate queue change over 30 seconds compares the averages of first/last five samples, resets on renderer generation, rate, capacity, configured delay, buffer fault or sampling gaps. Not a clock rate estimate; no resampling, correction, microphone or acoustic measurement. Direct playback unavailable. Synthetic trend tests and physical long-session observation before introducing a bounded controller.
