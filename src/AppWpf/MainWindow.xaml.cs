@@ -166,6 +166,8 @@ public partial class MainWindow : Window
         bool resume = false;
         bool openRouting = false;
         bool success = false;
+        string? resumeSource = null;
+        string[]? resumeIds = null;
         string notice = "";
         try
         {
@@ -206,6 +208,11 @@ public partial class MainWindow : Window
             var requested = Devices.Count(d => !d.IsVirtualCable && d.RequestedSelected);
             if (conflict != null || source == null || missing > 0 || requested == 0) resume = false;
             if (source != null && !source.IsVirtualCable && Devices.All(d=>!d.IsSecondary||!d.IsSelected)) resume = false;
+            if (resume && source != null)
+            {
+                resumeSource = source.Id;
+                resumeIds = ProfileSelection.Snapshot(p.Devices).Where(d=>d.Selected).Select(d=>d.Id).ToArray();
+            }
             notice = conflict != null
                 ? $"Loaded {p.Name}. Windows still plays {conflict.Name} directly. Managed routing required to exclude it."
                 : $"Loaded {p.Name}: {requested} enabled; {missing} selected device(s) missing.";
@@ -228,7 +235,7 @@ public partial class MainWindow : Window
         {
             // Reuse the existing start path including its managed-routing
             // confirmation; no separate native or tray-only playback path.
-            OnActionClick(this,new RoutedEventArgs());
+            TogglePlayback(resumeSource,resumeIds);
             notice += _service.IsRunning ? " Playback resumed." : " Playback remains stopped.";
         }
         else notice += " WaveSync remains stopped.";
@@ -622,7 +629,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnActionClick(object sender, RoutedEventArgs e)
+    private void OnActionClick(object sender, RoutedEventArgs e) => TogglePlayback();
+
+    private void TogglePlayback(string? expectedSource = null,string[]? expectedIds = null)
     {
         if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _profileSwitchOpen || _isExiting) return;
         try
@@ -644,6 +653,15 @@ public partial class MainWindow : Window
                     return;
                 }
                 if (source.IsVirtualCable && MessageBox.Show("Use CABLE Input as a silent source? Confirm that CABLE Output listening/monitoring is disabled. All sound will be routed only to the selected speakers while WaveSync is running.", "Managed routing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (expectedIds != null)
+                {
+                    if (!LoadDevices()) return;
+                    source = Devices.SingleOrDefault(d=>d.IsDefault);
+                    var actual = Devices.Where(d=>!d.IsVirtualCable&&d.RequestedSelected).Select(d=>d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    if (source == null || !string.Equals(source.Id,expectedSource,StringComparison.OrdinalIgnoreCase) || !actual.SetEquals(expectedIds))
+                        throw new InvalidOperationException("Routing or saved speaker availability changed. Playback remains stopped.");
+                    selected = Devices.Where(d=>d.IsSecondary&&d.IsSelected).ToList();
+                }
                 // Clear stale native selections left by an earlier failed start.
                 _service.Stop();
                 _managedSessionSource = source.IsVirtualCable ? source.Id : null;
@@ -660,6 +678,13 @@ public partial class MainWindow : Window
                 }
 
                 _service.Start();
+                if (expectedIds != null && _service.GetStatus().OutputCount != selected.Count)
+                {
+                    _service.Stop();
+                    _managedSessionSource = null;
+                    SetIdleUi("Not all profile outputs started. Playback remains stopped.");
+                    throw new InvalidOperationException("Not all selected outputs started. Check the speaker connections.");
+                }
                 _telemetryTimer.Start();
                 SetActiveUi();
             }
