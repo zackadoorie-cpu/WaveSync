@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.18 — hardware test
+# WaveSync Enhanced 1.2.0-preview.19 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -64,3 +64,6 @@ With managed routing, measure all selected speakers using repeated managed path,
 
 ## Preview 18 — exact speaker profiles
 Save the currently visible physical endpoints and every WaveSync gain/delay/filter/EQ/dynamics/leveling setting. Virtual sources and disconnected session-only endpoints are excluded from new snapshots; existing saved profiles remain readable. Loading while running asks to stop, never auto-starts. Unknown/new devices remain off after profile load. Direct Windows playback remains physically on even when excluded by the saved profile; the app retains the intended selection, warns, and offers routing setup instead of changing system defaults automatically. Switching to managed routing restores the intended selection without reloading. Direct system master volume is not restored by profiles; managed gain and delay are preserved when a device becomes direct temporarily. Test Logitech-only, Lenovo-only, both, all enhancements off, profile switch, refresh/reconnect, missing devices and managed/direct transitions. No system routing changes without explicit consent.
+
+## Preview 19 — tray profiles
+Right-click WaveSync tray icon, Saved profiles. Names are refreshed from the validated store, sorted and displayed literally. Selecting a profile uses the same exact restoration code as the main window; while streaming, explicit confirmation stops and loads, then attempts normal start only if routing and selected devices are available. Existing managed-source confirmation remains. Idle profile loads never auto-start. Missing devices or routing conflict leave playback stopped; no automatic default change. Test hidden window, declined switch, disconnected speakers, direct conflict, corrupt/deleted profiles, and tray actions while diagnostics open. No profile writes. Tray exit no longer hides icon when exit is refused.

@@ -148,6 +148,10 @@ try
     store.Save(new("Lenovo only",[onlyUsb with { Selected=false },offBt with { Selected=true, EqEnabled=false,Protect=false,DynamicsMode=0,Leveling=false,HighPassHz=0 }]));
     var swapped=store.Load().Single(p=>p.Name=="Lenovo only");
     Check(!swapped.Devices[0].Selected && swapped.Devices[1].Selected && !swapped.Devices[1].EqEnabled && !swapped.Devices[1].Protect && !swapped.Devices[1].Leveling && swapped.Devices[1].DynamicsMode==0 && swapped.Devices[1].HighPassHz==0,"switch exact speaker and all bypass states");
+    Check(TrayProfiles.Names([new("z",[]),new("A & B",[])]).SequenceEqual(new[]{"A & B","z"}),"sorted tray profile names");
+    Check(TrayProfiles.MenuLabel("A & B")=="A && B","literal ampersand in tray menu");
+    Check(TrayProfiles.Find(store.Load(),"usb ONLY").Name=="USB only","case insensitive tray selection");
+    try { TrayProfiles.Find(store.Load(),"deleted profile");throw new Exception("missing profile accepted"); } catch(InvalidOperationException) {}
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

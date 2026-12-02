@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private bool _checkingUpdate;
     private bool _microphoneCheckOpen;
     private bool _routingSetupOpen;
+    private bool _profileSwitchOpen;
     private string? _managedSessionSource;
     private TrialDelayReceipt? _lastDelayTrial;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
@@ -115,7 +116,7 @@ public partial class MainWindow : Window
 
     private void RefreshProfileNames(string? selected = null)
     {
-        ProfileBox.ItemsSource = _profiles.Load().Select(p => p.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        ProfileBox.ItemsSource = TrayProfiles.Names(_profiles.Load());
         ProfileBox.Text = selected ?? "";
     }
 
@@ -147,18 +148,41 @@ public partial class MainWindow : Window
         catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not saved", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    private void OnLoadProfile(object sender, RoutedEventArgs e)
+    internal bool CanSwitchProfile => !_isExiting && !_checkingUpdate && !_microphoneCheckOpen && !_routingSetupOpen && !_profileSwitchOpen;
+
+    internal string[] GetTrayProfileNames() => TrayProfiles.Names(_profiles.Load());
+
+    internal void LoadTrayProfile(string name)
     {
-        if (_service.IsRunning)
-        {
-            if (MessageBox.Show("Stop multi-output and load the saved speaker configuration? Playback will stay stopped until you start it again.", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            try { _service.Stop(); _managedSessionSource = null; SetIdleUi("Stopped for profile load."); }
-            catch (Exception ex) { StatusText.Text = $"Could not stop playback: {ex.Message}"; return; }
-        }
+        Dispatcher.Invoke(() => LoadSavedProfile(name, fromTray: true));
+    }
+
+    private void OnLoadProfile(object sender, RoutedEventArgs e) => LoadSavedProfile(ProfileBox.Text.Trim(), fromTray: false);
+
+    private void LoadSavedProfile(string name, bool fromTray)
+    {
+        if (!CanSwitchProfile) return;
+        _profileSwitchOpen = true;
+        bool resume = false;
+        bool openRouting = false;
+        bool success = false;
+        string notice = "";
         try
         {
-            var p = _profiles.Load().FirstOrDefault(p => string.Equals(p.Name, ProfileBox.Text.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (p == null) throw new InvalidOperationException("Choose an existing profile.");
+            // Resolve the requested saved configuration before stopping audio.
+            var p = TrayProfiles.Find(_profiles.Load(), name);
+            if (_service.IsRunning)
+            {
+                var prompt = fromTray
+                    ? $"Switch to {p.Name}? WaveSync will stop, load the exact saved configuration, and attempt to resume only if all selected devices are available and routing matches."
+                    : "Stop multi-output and load the saved speaker configuration? Playback will stay stopped until you start it again.";
+                if (MessageBox.Show(prompt, "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                _service.Stop();
+                _managedSessionSource = null;
+                SetIdleUi("Stopped for profile load.");
+                resume = fromTray;
+            }
+            RememberDevices();
             var previous = new Dictionary<string, ProfileDevice>(_deviceMemory, StringComparer.OrdinalIgnoreCase);
             var previouslyLoaded = _profileLoaded;
             _deviceMemory.Clear();
@@ -169,20 +193,46 @@ public partial class MainWindow : Window
                 _deviceMemory.Clear();
                 foreach (var d in previous.Values) _deviceMemory[d.Id] = d;
                 _profileLoaded = previouslyLoaded;
+                LoadDevices(remember: false);
                 throw new InvalidOperationException("Device refresh failed. Profile not applied.");
             }
+            ProfileBox.Text = p.Name;
             var available = Devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var missing = ProfileSelection.Snapshot(p.Devices).Count(d => d.Selected && !available.Contains(d.Id));
             _lastDelayTrial = null;
             UndoTrialBtn.IsEnabled = false;
-            var conflict = Devices.FirstOrDefault(d => ProfileSelection.DirectConflict(d.IsDefault, d.IsVirtualCable, d.RequestedSelected));
-            StatusText.Text = conflict != null
+            var conflict = Devices.FirstOrDefault(d => ProfileSelection.DirectConflict(d.IsDefault,d.IsVirtualCable,d.RequestedSelected));
+            var source = Devices.SingleOrDefault(d => d.IsDefault);
+            var requested = Devices.Count(d => !d.IsVirtualCable && d.RequestedSelected);
+            if (conflict != null || source == null || missing > 0 || requested == 0) resume = false;
+            if (source != null && !source.IsVirtualCable && Devices.All(d=>!d.IsSecondary||!d.IsSelected)) resume = false;
+            notice = conflict != null
                 ? $"Loaded {p.Name}. Windows still plays {conflict.Name} directly. Managed routing required to exclude it."
-                : $"Loaded {p.Name}: {Devices.Count(d => !d.IsVirtualCable && d.RequestedSelected)} enabled; {missing} selected device(s) missing. Start when ready.";
-            if (conflict != null && MessageBox.Show($"The profile excludes {conflict.Name}, but Windows currently sends audio directly to it. Your saved selection is retained. To hear only the requested speakers, enable managed routing (VB-CABLE) or change the Windows default to a requested speaker. Open routing setup?", "Profile routing", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                OnManagedRouting(this, new RoutedEventArgs());
+                : $"Loaded {p.Name}: {requested} enabled; {missing} selected device(s) missing.";
+            StatusText.Text = notice + (resume ? " Resuming…" : " WaveSync stopped.");
+            success = true;
+            if (conflict != null)
+            {
+                openRouting = MessageBox.Show($"The profile excludes {conflict.Name}, but Windows currently plays it directly. Saved selection retained. Open routing setup to enable full speaker control?", "Profile routing", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes;
+            }
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex)
+        {
+            resume = false;
+            MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { _profileSwitchOpen = false; }
+        if (openRouting) { _trayManager.ShowWindow(); OnManagedRouting(this,new RoutedEventArgs()); }
+        if (!success) return;
+        if (resume)
+        {
+            // Reuse the existing start path including its managed-routing
+            // confirmation; no separate native or tray-only playback path.
+            OnActionClick(this,new RoutedEventArgs());
+            notice += _service.IsRunning ? " Playback resumed." : " Playback remains stopped.";
+        }
+        else notice += " WaveSync remains stopped.";
+        if (fromTray) _trayManager.NotifyProfileLoaded(notice);
     }
 
     private void OnDeleteProfile(object sender, RoutedEventArgs e)
@@ -574,7 +624,7 @@ public partial class MainWindow : Window
 
     private void OnActionClick(object sender, RoutedEventArgs e)
     {
-        if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _isExiting) return;
+        if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _profileSwitchOpen || _isExiting) return;
         try
         {
             if (!_service.IsRunning)
@@ -635,7 +685,7 @@ public partial class MainWindow : Window
 
     public void ExitApplication()
     {
-        if (_microphoneCheckOpen || _routingSetupOpen) return;
+        if (_microphoneCheckOpen || _routingSetupOpen || _profileSwitchOpen) return;
         _isExiting = true;
         _telemetryTimer.Stop();
         if (_service.IsRunning) _service.Stop();
