@@ -6,12 +6,16 @@ using WaveSync.Interop;
 
 namespace WaveSync.Wpf;
 
+internal sealed record SpeakerProbeTarget(string Id, string Name);
+
 public partial class MicrophoneCheckWindow : Window
 {
     private bool _busy;
-    public MicrophoneCheckWindow()
+    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers)
     {
         InitializeComponent();
+        SpeakerBox.ItemsSource = speakers;
+        SpeakerBox.SelectedIndex = -1;
         Refresh();
         Closing += (_, e) => { if (_busy) e.Cancel = true; };
     }
@@ -35,7 +39,7 @@ public partial class MicrophoneCheckWindow : Window
         if (mic.Name.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase) || mic.Name.Contains("Stereo Mix", StringComparison.OrdinalIgnoreCase))
         { ResultText.Text = "Choose a physical microphone, not a loopback input."; return; }
         _busy = true;
-        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = false;
+        SetControls(false);
         ResultText.Text = $"Checking {mic.Name}… speak normally now.";
         try
         {
@@ -51,7 +55,26 @@ public partial class MicrophoneCheckWindow : Window
             ResultText.Text = $"{(usable ? "Signal and packet timing check passed" : "Check signal level or packet timing before calibration")}\n{r.SampleRate:N0} Hz · {r.Channels} channels · {r.Frames:N0} frames\nSignal: {level} · Peak: {r.Peak:P0}\nClipped samples: {r.Clipped} · Invalid samples: {r.Invalid}\nTimestamp errors: {r.TimestampErrors} · Discontinuities: {r.Discontinuities}\nMicrophone is off. No delays changed. This is not yet a speaker latency measurement.";
         }
         catch (Exception ex) { ResultText.Text = $"Check failed: {ex.Message}"; }
-        finally { _busy = false; CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = true; }
+        finally { _busy = false; SetControls(true); }
+    }
+    private void SetControls(bool enabled) =>
+        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = enabled;
+
+    private async void OnSpeakerTest(object sender, RoutedEventArgs e)
+    {
+        if (_busy || SpeakerBox.SelectedItem is not SpeakerProbeTarget target) { SpeakerResult.Text = "Select a physical speaker first."; return; }
+        if (System.Windows.MessageBox.Show($"Play one short test sound through {target.Name}? Keep device volume low and pause other audio.", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _busy = true;
+        SetControls(false);
+        SpeakerResult.Text = $"Testing {target.Name}…";
+        try
+        {
+            var code = await Task.Run(() => AudioEngineNative.TestSpeaker(target.Id));
+            SpeakerResult.Text = code == 0 ? "Test stream completed. Did you hear the chirp on the selected speaker? This does not measure latency yet." :
+                $"Test failed ({code}). Check device connection and supported mix format. No settings changed.";
+        }
+        catch (Exception ex) { SpeakerResult.Text = $"Test failed: {ex.Message}"; }
+        finally { _busy = false; SetControls(true); }
     }
     private void OnDone(object sender, RoutedEventArgs e) => Close();
 }

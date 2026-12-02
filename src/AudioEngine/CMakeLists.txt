@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(ENGINE_SOURCES
     src/api.cpp
     src/calibration/mic_check.cpp
+    src/calibration/speaker_probe.cpp
     src/core/engine.cpp
     src/devices/device_manager.cpp
     src/devices/notification_client.cpp
@@ -100,3 +101,7 @@ add_test(NAME AcousticAlignmentTests COMMAND WaveSyncAcousticAlignmentTests)
 add_executable(WaveSyncMicMetricsTests tests/mic_metrics_tests.cpp)
 target_include_directories(WaveSyncMicMetricsTests PRIVATE src)
 add_test(NAME MicMetricsTests COMMAND WaveSyncMicMetricsTests)
+
+add_executable(WaveSyncRenderProbeTests tests/render_probe_tests.cpp)
+target_include_directories(WaveSyncRenderProbeTests PRIVATE src)
+add_test(NAME RenderProbeTests COMMAND WaveSyncRenderProbeTests)

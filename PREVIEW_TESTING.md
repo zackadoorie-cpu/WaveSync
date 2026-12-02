@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.9 — hardware test
+# WaveSync Enhanced 1.2.0-preview.10 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -37,3 +37,6 @@ Open Speaker routing setup. If streaming, confirm stop. Wizard reports the activ
 
 ## Preview 9
 Click AutoSync mic check, stop playback if prompted, select a physical microphone and speak normally during the two-second check. Test silence, unplugged mic, microphone permission denied, and known working mic. Verify the microphone indicator goes off afterward. No delay changes or test tones yet; no audio data is saved. Real hardware validation still needed.
+
+## Preview 10
+Open AutoSync diagnostics, stop multi-output when prompted, select a physical output, lower device volume, pause other audio and confirm Play short test sound. Verify only the selected speaker chirps. Test USB, HDMI, Bluetooth, device removal, repeated tests, and reopening playback afterward. No microphone capture or latency recommendation during speaker test; no profile changes. Digital amplitude is not an acoustic SPL guarantee.

@@ -201,6 +201,8 @@ typedef struct WaveSyncMicReport {
 } WaveSyncMicReport;
 WAVESYNC_API WaveSyncResult wavesync_list_microphones(WaveSyncMicInfo* items, int32_t capacity, int32_t* count);
 WAVESYNC_API WaveSyncResult wavesync_check_microphone(const wchar_t* id, WaveSyncMicReport* report);
+/* Explicit isolated low-level speaker probe; call with normal playback stopped. */
+WAVESYNC_API WaveSyncResult wavesync_test_speaker(const wchar_t* id);
 
 /* ============================================================
  * Status & Diagnostics
