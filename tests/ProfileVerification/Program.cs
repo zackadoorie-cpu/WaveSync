@@ -205,30 +205,9 @@ try
     Check(decision.Ppm==-25,"shrinking queue slows down");
     Check(shrink.Add(new(16000,3,48000,2400,48000,0,0,0)).Ppm==0,"renderer replacement resets");
     Check(shrink.Add(new(20000,3,48000,2400,48000,0,0,0)).Ppm==0,"sampling gap resets");
-    var attempts=0;
-    using(var fake=new HttpClient(new UpdateTestHandler((_,_)=>++attempts<3
-        ? throw new HttpRequestException("temporary connection failure")
-        : new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("ok")})))
-    {
-        Check(ReleaseUpdater.ReadSmallAsync(fake,"https://example.invalid",32,TimeSpan.FromSeconds(1),TimeSpan.Zero).GetAwaiter().GetResult()=="ok"&&attempts==3,"metadata transient retries");
-    }
-    attempts=0;
-    using(var fake=new HttpClient(new UpdateTestHandler((_,_)=>{attempts++;return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden); })))
-    {
-        try{ReleaseUpdater.ReadSmallAsync(fake,"https://example.invalid",32,TimeSpan.FromSeconds(1),TimeSpan.Zero).GetAwaiter().GetResult();throw new Exception("forbidden response accepted");}catch(HttpRequestException ex){Check(ex.StatusCode==System.Net.HttpStatusCode.Forbidden&&attempts==1,"forbidden never retried");}
-    }
-    using(var fake=new HttpClient(new UpdateTestHandler((_,_)=>new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("oversized")})))
-        Reject(()=>ReleaseUpdater.ReadSmallAsync(fake,"https://example.invalid",2,TimeSpan.FromSeconds(1),TimeSpan.Zero).GetAwaiter().GetResult());
-    Check(ReleaseUpdater.IsTransient(new HttpRequestException("temporary"))&&!ReleaseUpdater.IsTransient(new InvalidDataException("bad checksum")),"retry classification");
     string releaseJson=System.Text.Json.JsonSerializer.Serialize(new[]{new{draft=false,tag_name="v1.2.0-preview.9",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip.sha256",size=66L}}},new{draft=false,tag_name="v1.2.0-preview.25",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip.sha256",size=66L}}}});
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.8")?.Version=="1.2.0-preview.25","numeric latest release selection");
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.25")==null,"current version not offered");
-    using(var failed=new HttpClient(new UpdateTestHandler((_,_)=>throw new HttpRequestException("normal route failed"))))
-    using(var alternate=new HttpClient(new UpdateTestHandler((_,_)=>new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("alternate")})))
-    {
-        var result=ReleaseUpdater.ReadWithFallbackAsync(failed,alternate,"https://example.invalid",32,TimeSpan.FromSeconds(1)).GetAwaiter().GetResult();
-        Check(result.Ipv4&&result.Content=="alternate","alternate transport recovery");
-    }
     var offlineZip=Path.Combine(root,"WaveSyncEnhanced-1.2.0-preview.26-win-x64.zip");
     using(var z=System.IO.Compression.ZipFile.Open(offlineZip,System.IO.Compression.ZipArchiveMode.Create))
     {
@@ -246,7 +225,3 @@ try
 }
 finally { Directory.Delete(root, true); }
 
-internal sealed class UpdateTestHandler(Func<HttpRequestMessage,CancellationToken,HttpResponseMessage> respond):HttpMessageHandler
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>Task.FromResult(respond(request,token));
-}

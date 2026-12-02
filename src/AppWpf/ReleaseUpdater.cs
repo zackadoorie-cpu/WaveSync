@@ -6,8 +6,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Net;
-using System.Net.Sockets;
-using System.Threading;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -16,83 +14,16 @@ using System.Threading.Tasks;
 
 namespace WaveSync.Wpf;
 
-internal sealed record UpdateRelease(string Tag, string Version, string ZipName, string HashName, bool UseIpv4 = false);
+internal sealed record UpdateRelease(string Tag, string Version, string ZipName, string HashName);
 internal static class ReleaseUpdater
 {
     private const string Repo = "zackadoorie-cpu/WaveSync";
     private const long MaxZip = 250L * 1024 * 1024;
     private const long MaxExtract = 1024L * 1024 * 1024;
     internal const string ReleasesPage = "https://github.com/" + Repo + "/releases";
-    private static readonly HttpClient Http=CreateClient(false);
-    private static readonly HttpClient Ipv4=CreateClient(true);
-    private static HttpClient CreateClient(bool ipv4)
-    {
-        var handler=new SocketsHttpHandler
-        {
-            ConnectTimeout=TimeSpan.FromSeconds(8),
-            PooledConnectionLifetime=TimeSpan.FromMinutes(2)
-        };
-        // Keep Windows proxy policy and normal HTTPS certificate validation.
-        // Only the socket address family is changed for this fallback.
-        if(ipv4)handler.ConnectCallback=async(context,token)=>
-        {
-            var addresses=await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host,AddressFamily.InterNetwork,token).ConfigureAwait(false);
-            Exception? last=null;
-            foreach(var address in addresses)
-            {
-                var socket=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp){NoDelay=true};
-                try
-                {
-                    await socket.ConnectAsync(new IPEndPoint(address,context.DnsEndPoint.Port),token).ConfigureAwait(false);
-                    return new NetworkStream(socket,ownsSocket:true);
-                }
-                catch(SocketException ex){socket.Dispose();last=ex;}
-                catch{socket.Dispose();throw;}
-            }
-            throw new HttpRequestException("No reachable IPv4 address.",last);
-        };
-        var client=new HttpClient(handler){Timeout=Timeout.InfiniteTimeSpan};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("WaveSyncEnhanced-Updater/1.0");
-        return client;
-    }
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
+    static ReleaseUpdater() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("WaveSyncEnhanced-Updater/1.0"); }
 
-    // Retrying only idempotent small requests avoids repeating an entire
-    // package transfer or retrying a forbidden/rate-limited API response.
-    internal static async Task<string> ReadSmallAsync(HttpClient client,string url,int limit,
-        TimeSpan attemptTimeout,TimeSpan retryDelay,CancellationToken cancellation=default)
-    {
-        if(limit<=0)throw new ArgumentOutOfRangeException(nameof(limit));
-        for(int attempt=0;;attempt++)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            deadline.CancelAfter(attemptTimeout);
-            try
-            {
-                using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,deadline.Token).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                if(response.Content.Headers.ContentLength>limit)throw new InvalidDataException("Update response too large.");
-                await using var stream=await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-                using var output=new MemoryStream();
-                var buffer=new byte[8192];
-                int n;
-                while((n=await stream.ReadAsync(buffer.AsMemory(),deadline.Token).ConfigureAwait(false))!=0)
-                {
-                    if(output.Length+n>limit)throw new InvalidDataException("Update response too large.");
-                    output.Write(buffer,0,n);
-                }
-                return System.Text.Encoding.UTF8.GetString(output.ToArray());
-            }
-            catch(Exception ex) when(attempt<2&&!cancellation.IsCancellationRequested&&IsTransient(ex))
-            {
-                await Task.Delay(retryDelay*(attempt+1),cancellation).ConfigureAwait(false);
-            }
-        }
-    }
-    internal static bool IsTransient(Exception ex) =>
-        ex is OperationCanceledException || ex is IOException && ex is not InvalidDataException ||
-        ex is HttpRequestException http && (http.StatusCode==null||http.StatusCode==HttpStatusCode.RequestTimeout||
-            (int)http.StatusCode.Value>=500);
     internal static string Explain(Exception ex) => ex switch
     {
         HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } =>
@@ -124,25 +55,9 @@ internal static class ReleaseUpdater
 
     public static async Task<UpdateRelease?> CheckAsync()
     {
-        var url=$"https://api.github.com/repos/{Repo}/releases?per_page=50";
-        var (content,ipv4)=await ReadWithFallbackAsync(Http,Ipv4,url,4*1024*1024,TimeSpan.FromSeconds(12)).ConfigureAwait(false);
-        var found=SelectRelease(content,CurrentVersion);
-        return found==null?null:found with { UseIpv4=ipv4 };
-    }
-
-    internal static async Task<(string Content,bool Ipv4)> ReadWithFallbackAsync(HttpClient primary,HttpClient alternate,string url,int max,TimeSpan timeout)
-    {
-        try
-        {
-            // First use the normal OS route. Do not retry policy/HTTP
-            // authorization or data-integrity errors on another transport.
-            using var deadline=new CancellationTokenSource(timeout);
-            return (await ReadSmallAsync(primary,url,max,timeout,TimeSpan.Zero,deadline.Token).ConfigureAwait(false),false);
-        }
-        catch(Exception ex) when(IsTransient(ex))
-        {
-            return (await ReadSmallAsync(alternate,url,max,timeout,TimeSpan.FromMilliseconds(500)).ConfigureAwait(false),true);
-        }
+        using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases?per_page=50").ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return SelectRelease(await response.Content.ReadAsStringAsync().ConfigureAwait(false),CurrentVersion);
     }
 
     internal static UpdateRelease? SelectRelease(string content,string currentVersion)
@@ -178,27 +93,38 @@ internal static class ReleaseUpdater
         var install = Path.Combine(stage, "app");
         try
         {
-            var client=release.UseIpv4?Ipv4:Http;
-            var hash = (await ReadSmallAsync(client,AssetUrl(release,release.HashName),1024,TimeSpan.FromSeconds(12),TimeSpan.FromMilliseconds(500)).ConfigureAwait(false)).Trim();
-            using var transfer=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            var hash = (await Http.GetStringAsync(AssetUrl(release, release.HashName)).ConfigureAwait(false)).Trim();
             if (!Regex.IsMatch(hash, "^[A-Fa-f0-9]{64}$")) throw new InvalidDataException("Invalid release checksum.");
-            using (var response = await client.GetAsync(AssetUrl(release, release.ZipName), HttpCompletionOption.ResponseHeadersRead, transfer.Token).ConfigureAwait(false))
+            using (var response = await Http.GetAsync(AssetUrl(release, release.ZipName), HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength > MaxZip) throw new InvalidDataException("Update too large.");
-                await using var input = await response.Content.ReadAsStreamAsync(transfer.Token).ConfigureAwait(false);
+                await using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 await using var output = File.Create(zipPath);
                 var buffer = new byte[65536];
                 long count = 0;
                 int n;
-                while ((n = await input.ReadAsync(buffer.AsMemory(),transfer.Token).ConfigureAwait(false)) != 0)
+                while ((n = await input.ReadAsync(buffer).ConfigureAwait(false)) != 0)
                 {
                     count += n;
                     if (count > MaxZip) throw new InvalidDataException("Update too large.");
-                    await output.WriteAsync(buffer.AsMemory(0, n),transfer.Token).ConfigureAwait(false);
+                    await output.WriteAsync(buffer.AsMemory(0, n)).ConfigureAwait(false);
                 }
             }
-            return await VerifyExtractAsync(zipPath,install,hash).ConfigureAwait(false);
+            await using (var stream = File.OpenRead(zipPath))
+            {
+                var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream).ConfigureAwait(false));
+                if (!string.Equals(actual, hash, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Update checksum mismatch.");
+            }
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                if (archive.Entries.Count > 3000 || archive.Entries.Sum(e => e.Length) > MaxExtract) throw new InvalidDataException("Update archive too large.");
+                archive.ExtractToDirectory(install);
+            }
+            var exe = Path.Combine(install, "WaveSyncEnhanced.exe");
+            if (!File.Exists(exe) || !File.Exists(Path.Combine(install, "WaveSyncEngine.dll"))) throw new InvalidDataException("Incomplete update.");
+            File.Delete(zipPath);
+            return exe;
         }
         catch
         {
@@ -206,7 +132,6 @@ internal static class ReleaseUpdater
             throw;
         }
     }
-
     private static async Task<string> VerifyExtractAsync(string zipPath,string install,string hash)
     {
         if(!Regex.IsMatch(hash,"^[A-Fa-f0-9]{64}$"))throw new InvalidDataException("Invalid package checksum.");
