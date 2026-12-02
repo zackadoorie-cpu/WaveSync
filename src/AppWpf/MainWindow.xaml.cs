@@ -216,7 +216,7 @@ public partial class MainWindow : Window
             foreach (var dev in list)
             {
                 bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
-                bool virtualCable = IsCableInput(dev.Name);
+                bool virtualCable = RoutingSetup.IsCableInput(dev.Name);
                 bool isSelected = dev.IsDefault || (!virtualCable && (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2)));
                 double vol = known ? prev!.Volume : 100;
                 double delay = dev.IsDefault ? 0 : (known ? prev!.Delay : 0);
@@ -255,8 +255,7 @@ public partial class MainWindow : Window
                     : $"{Devices.Count} devices — select and start.";
                 StatusText.Foreground = MutedTextBrush;
             }
-            var source = Devices.FirstOrDefault(d => d.IsDefault);
-            RoutingText.Text = source?.IsVirtualCable == true ? "Managed source detected · select physical speakers below" : "Direct mode · default speaker bypasses DSP";
+            RoutingText.Text = GetRoutingSnapshot().Status;
             _initialEnumeration = false;
             return true;
         }
@@ -269,28 +268,25 @@ public partial class MainWindow : Window
         finally { _loadingDevices = false; }
     }
 
-    private static bool IsCableInput(string name) =>
-        name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase) &&
-        name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase);
+    private RoutingSnapshot GetRoutingSnapshot() =>
+        RoutingSetup.Inspect(Devices.Select(d => new RoutingEndpoint(d.Id, d.Name, d.IsDefault, d.IsSelected)));
 
     private void OnManagedRouting(object sender, RoutedEventArgs e)
     {
-        if (_service.IsRunning)
-        {
-            MessageBox.Show("Stop multi-output before changing the Windows audio source.", "Managed routing", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var result = MessageBox.Show(
-            "Optional managed routing lets every physical speaker use DSP. Install VB-Audio's separate donationware VB-CABLE driver from its official site, then set CABLE Input as Windows output. Do not enable Listen to this device on CABLE Output or any other monitoring route. Keep speaker volumes low initially. Select physical speakers in WaveSync and start. To revert, stop and set Lenovo (or your usual device) as Windows output. Without WaveSync running the virtual source is silent.\n\nOpen Windows sound settings? Choose No to open the official VB-CABLE site instead.",
-            "Managed speaker routing", MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
         try
         {
-            if (result == MessageBoxResult.Yes)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
-            else if (result == MessageBoxResult.No)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://vb-audio.com/Cable/") { UseShellExecute = true });
+            if (_service.IsRunning)
+            {
+                if (MessageBox.Show("Stop multi-output and open the routing setup? Playback through secondary speakers will pause.", "Speaker routing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                _service.Stop();
+                _managedSessionSource = null;
+                SetIdleUi("Stopped for routing setup.");
+            }
+            var wizard = new RoutingWizard(() => LoadDevices() ? GetRoutingSnapshot() : null) { Owner = this };
+            wizard.ShowDialog();
+            LoadDevices();
         }
-        catch (Exception ex) { StatusText.Text = $"Could not open setup: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Routing setup unavailable: {ex.Message}"; }
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
