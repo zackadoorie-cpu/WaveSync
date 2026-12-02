@@ -7,15 +7,19 @@ using WaveSync.Interop;
 
 namespace WaveSync.Wpf;
 
-internal sealed record SpeakerProbeTarget(string Id, string Name);
+internal sealed record SpeakerProbeTarget(string Id, string Name, bool Direct, bool Participating);
 
 public partial class MicrophoneCheckWindow : Window
 {
     private bool _busy;
     private bool _cancelRepeat;
+    private readonly SpeakerProbeTarget[] _targets;
+    private readonly Func<bool> _configurationUnchanged;
     private readonly Dictionary<string, (string Name, AcousticSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
-    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers)
+    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers, Func<bool> configurationUnchanged)
     {
+        _targets = speakers;
+        _configurationUnchanged = configurationUnchanged;
         InitializeComponent();
         SpeakerBox.ItemsSource = speakers;
         SpeakerBox.SelectedIndex = -1;
@@ -62,7 +66,7 @@ public partial class MicrophoneCheckWindow : Window
         finally { _busy = false; SetControls(true); }
     }
     private void SetControls(bool enabled) =>
-        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = RepeatBtn.IsEnabled = ClearSummaryBtn.IsEnabled = enabled;
+        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = RepeatBtn.IsEnabled = ClearSummaryBtn.IsEnabled = PreviewDelayBtn.IsEnabled = enabled;
 
     private async void OnSpeakerTest(object sender, RoutedEventArgs e)
     {
@@ -107,10 +111,12 @@ public partial class MicrophoneCheckWindow : Window
         SummaryText.Text = "No stable results.";
         RepeatResult.Text = "No repeatability result yet.";
         RepeatProgress.Value = 0;
+        DelayPreviewText.Text = "Measure every participating speaker first.";
     }
 
     private void UpdateSummary()
     {
+        DelayPreviewText.Text = "Measurements changed. Recalculate the preview.";
         SummaryText.Text = _summaries.Count == 0 ? "No stable results." :
             string.Join("\n", _summaries.Values.OrderBy(v => v.Summary.MedianMs).Select(v =>
                 $"{v.Name}: {v.Summary.MedianMs:F1} ms (spread {v.Summary.SpreadMs:F1} ms)"));
@@ -170,6 +176,33 @@ public partial class MicrophoneCheckWindow : Window
         }
         catch (Exception ex) { RepeatResult.Text = $"Repeatability check failed: {ex.Message}"; }
         finally { _busy = false; CancelRepeatBtn.IsEnabled = false; SetControls(true); }
+    }
+
+    private void OnPreviewDelay(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        if (!_configurationUnchanged())
+        {
+            ClearSummary();
+            DelayPreviewText.Text = "Playback configuration changed or could not be verified. Close diagnostics, refresh devices and measure again.";
+            return;
+        }
+        var participants = _targets.Where(d => d.Participating).ToArray();
+        if (participants.Length < 2 || participants.Length > 16)
+        {
+            DelayPreviewText.Text = "Select two to sixteen participating physical speakers in the main window, then reopen diagnostics.";
+            return;
+        }
+        var missing = participants.Where(d => !_summaries.ContainsKey(d.Id)).Select(d => d.Name).ToArray();
+        if (missing.Length > 0)
+        {
+            DelayPreviewText.Text = "Run three measurements for: " + string.Join(", ", missing);
+            return;
+        }
+        var plan = DelayPreview.Build(participants.Select(d => new DelayPreviewInput(d.Id, d.Name, d.Direct, _summaries[d.Id].Summary.MedianMs)).ToArray());
+        DelayPreviewText.Text = plan.Error ?? (string.Join("\n", plan.Rows.Select(d =>
+            $"{d.Name}: {d.ArrivalMs:F1} ms arrival → {(d.Direct ? "direct (fixed)" : $"+{d.ExtraDelayMs} ms")}")) +
+            "\n\nIllustrative offsets relative to the slowest test stream. These are absolute extra-delay estimates, not increments to current settings. Normal engine buffering and DSP may change timing. No settings applied.");
     }
 
     private void OnDone(object sender, RoutedEventArgs e) => Close();

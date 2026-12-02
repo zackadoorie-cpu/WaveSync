@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.14 — hardware test
+# WaveSync Enhanced 1.2.0-preview.15 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -52,3 +52,6 @@ Stop regular playback, choose a physical mic and physical speaker in AutoSync di
 
 ## Preview 14
 Open AutoSync diagnostics, select mic and speaker, confirm Run 3 measurements. Check progress, stable results or rejection; cancel between trials and confirm microphone releases. Test remeasurement, mic change, silence, disconnected endpoints and unstable Bluetooth. Session comparison is diagnostic only and clears on mic selection change. No settings or profile changes. Synthetic aggregation tests do not verify physical latency.
+
+## Preview 15
+Select participating physical outputs in the main window, open AutoSync diagnostics and run three measurements for every participant using the same stationary mic. Calculate delay suggestions. Verify incomplete measurements, source changes, missing endpoints, direct speaker limitations and 500 ms bounds are rejected. Managed mode can preview all selected physical speakers; direct mode includes the default. No delays or profiles are modified. Actual full playback timing remains unverified.
