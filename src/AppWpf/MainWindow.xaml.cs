@@ -550,12 +550,12 @@ public partial class MainWindow : Window
                 if (_service.IsRunning) { _service.Stop(); SetIdleUi("Stopped for update."); }
                 var launch=new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! };
                 launch.ArgumentList.Add("--update-launch");
-                using var process=System.Diagnostics.Process.Start(launch) ?? throw new InvalidOperationException("Could not launch update.");
                 try { WindowsStartup.RetargetAfterUpdate(exe); }
                 catch(Exception ex)
                 {
                     MessageBox.Show($"The update is verified, but its startup entry could not be migrated: {ex.Message}. Open Startup settings in the new version and apply again.","Startup settings",MessageBoxButton.OK,MessageBoxImage.Warning);
                 }
+                using var process=System.Diagnostics.Process.Start(launch) ?? throw new InvalidOperationException("Could not launch update.");
                 ExitApplication();
             }
             else
