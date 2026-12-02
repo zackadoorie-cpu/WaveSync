@@ -18,3 +18,6 @@ Known lags and polarity, noise, silence, clipping, ambiguity, weak reflection, r
 
 ## Preview 9 — microphone readiness
 Enumerate active recording endpoints without opening a stream. Explicitly select a physical microphone and start a two-second WASAPI shared capture (three-second collection deadline). Float32/PCM16 accepted; compute RMS, peak, clipped/invalid samples and packet timestamp/discontinuity counters only. No sample file, network, playback, or delay changes. Timestamp monotonicity is a preliminary diagnostic, not proof of common-clock accuracy. Separate acoustic probe rendering and timebase validation remain required. Virtual endpoints may have arbitrary names; select the physical mic manually.
+
+## Preview 10 — isolated speaker test
+Temporary WASAPI shared render stream to an explicitly selected physical endpoint, one chirp at a fixed maximum digital amplitude of 0.02 (about -34 dBFS peak), with silence before and after. No microphone capture, DSP, profile or endpoint volume changes. Stop regular WaveSync first; do not use virtual/monitoring endpoints. A successful stream is not proof of audible output or timing. Test playback and timestamped microphone recording together in a subsequent integration step; compare actual engine path latency rather than assuming standalone rendering matches it.

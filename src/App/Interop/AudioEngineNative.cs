@@ -244,6 +244,9 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_check_microphone", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     internal static extern int CheckMicrophone([MarshalAs(UnmanagedType.LPWStr)] string id, out MicReport report);
 
+    [DllImport(DllName, EntryPoint = "wavesync_test_speaker", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+    internal static extern int TestSpeaker([MarshalAs(UnmanagedType.LPWStr)] string id);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]

@@ -301,7 +301,7 @@ public partial class MainWindow : Window
             SetIdleUi("Stopped for microphone check.");
         }
         _microphoneCheckOpen = true;
-        try { new MicrophoneCheckWindow { Owner = this }.ShowDialog(); }
+        try { new MicrophoneCheckWindow(Devices.Where(d => !d.IsVirtualCable).Select(d => new SpeakerProbeTarget(d.Id, d.Name)).ToArray()) { Owner = this }.ShowDialog(); }
         catch (Exception ex) { StatusText.Text = $"Microphone check unavailable: {ex.Message}"; }
         finally { _microphoneCheckOpen = false; }
     }
