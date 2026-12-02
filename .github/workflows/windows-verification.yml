@@ -27,6 +27,8 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Profile persistence tests
         run: dotnet run --project tests/ProfileVerification/ProfileVerification.csproj --configuration Release
+      - name: WPF EQ binding and profile regression tests
+        run: dotnet run --project tests/WpfProfileVerification/WpfProfileVerification.csproj --configuration Release
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64

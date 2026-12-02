@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.19 — hardware test
+# WaveSync Enhanced 1.2.0-preview.20 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -67,3 +67,6 @@ Save the currently visible physical endpoints and every WaveSync gain/delay/filt
 
 ## Preview 19 — tray profiles
 Right-click WaveSync tray icon, Saved profiles. Names are refreshed from the validated store, sorted and displayed literally. Selecting a profile uses the same exact restoration code as the main window; while streaming, explicit confirmation stops and loads, then attempts normal start only if routing and selected devices are available. Existing managed-source confirmation remains. Idle profile loads never auto-start. Missing devices or routing conflict leave playback stopped; no automatic default change. Test hidden window, declined switch, disconnected speakers, direct conflict, corrupt/deleted profiles, and tray actions while diagnostics open. No profile writes. Tray exit no longer hides icon when exit is refused.
+
+## Preview 20 — EQ persistence hotfix
+Tone EQ enable and all three bands use two-way immediate model bindings. High-pass and clip guard also use model change notifications for live updates, rather than focus-dependent value handlers. Device reconstruction initializes saved settings before attaching listeners, then snapshots that same model for profiles. Windows CI adds an STA WPF regression test instantiating the shipped control bindings, changing values without focus, saving/reloading and verifying re-enable retains bands. No profile schema change. If older saves already contain zero bands, re-enter the preferred values once and Save/Replace the profile. Test moving each slider by track click, drag and keyboard, save/load, refresh, tray switch and active playback. Physical sound remains hardware-dependent.
