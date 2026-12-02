@@ -43,6 +43,7 @@
             <ComboBox Name="RestoreBox" DisplayMemberPath="Name" Width="280" MinHeight="32" Margin="0,0,8,6" AutomationProperties.Name="Restore physical speaker"/>
             <Button Name="RestoreBtn" Content="Restore direct playback" Click="OnRestore"/>
         </WrapPanel>
+        <TextBlock Name="RecoveryText" Foreground="#A6AEC8" FontSize="11" Margin="0,3,0,4"/>
         <TextBlock Name="SwitchResult" TextWrapping="Wrap" Foreground="#B7A2FF" Margin="0,3,0,5"/>
         <TextBlock Text="3. Select speakers and start" FontWeight="SemiBold" Margin="0,10,0,4"/>
         <TextBlock Name="ReadyText" Foreground="#C3C9DD"/>

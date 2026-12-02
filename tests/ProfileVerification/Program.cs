@@ -77,6 +77,23 @@ try
     Check(roles.All(id=>id=="bt"),"partial switch rolled back");
     DefaultRoutingTransaction.Switch("bt","cable",ReadRoles,(id,role)=>roles=[id,id,id]);
     Check(roles.All(id=>id=="cable"),"coupled Windows roles");
+    var recoveryPath = Path.Combine(root,"routing-recovery.json");
+    var recovery = new RoutingRecoveryStore(recoveryPath);
+    Check(recovery.Load()==null,"no routing recovery yet");
+    recovery.Remember(lenovo);
+    var savedRestore = new RoutingRecoveryStore(recoveryPath).Load();
+    Check(savedRestore?.Id=="bt" && savedRestore.Name=="Lenovo","routing restore survives restart");
+    Check(RoutingRecoveryStore.Find(savedRestore,[lenovo with { IsDefault=false },cable])?.Id=="bt","active recovery");
+    Check(RoutingRecoveryStore.Find(savedRestore,[cable])==null,"missing recovery never guesses");
+    Check(RoutingRecoveryStore.Find(savedRestore,[lenovo with { Id="different" }])==null,"same name is not same device");
+    try { recovery.Remember(cable with { IsDefault=true });throw new Exception("virtual source remembered"); } catch(InvalidDataException) {}
+    Check(recovery.Load()?.Id=="bt","invalid restore cannot replace existing record");
+    var other=lenovo with { Id="usb",Name="Logitech" };
+    recovery.Remember(other);
+    Check(recovery.Load()?.Id=="usb","explicit replacement");
+    File.WriteAllText(recoveryPath,"{\"Version\":2,\"Id\":\"usb\",\"Name\":\"Logitech\"}");
+    Reject(()=>recovery.Load());
+    Check(!Directory.EnumerateFiles(root,"*.tmp").Any(),"no temporary recovery files");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

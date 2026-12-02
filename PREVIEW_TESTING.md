@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.11 — hardware test
+# WaveSync Enhanced 1.2.0-preview.12 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -43,3 +43,6 @@ Open AutoSync diagnostics, stop multi-output when prompted, select a physical ou
 
 ## Preview 11 — explicit default switch
 The routing wizard offers an experimental Enable full speaker control button when exactly one standard VB-CABLE input is detected. Confirm all three playback role changes (including communications); split or changed defaults are refused. No microphone defaults, driver installation, volume changes, profile writes or playback start. Restore direct playback by explicitly selecting a physical endpoint. Prior device is suggested within the wizard session. Failed partial switches attempt verified rollback unless an unrelated change is observed; manual Windows Sound fallback remains. This uses undocumented IPolicyConfig, which may fail on some Windows builds; CI does not verify live Windows policy or Bluetooth. Lower physical volume before starting; existing master volume and WaveSync gain may compound. Test switching, reopening wizard, disconnected target, mixed roles, restore and original controls; do not enable monitoring.
+
+## Preview 12 — routing recovery
+Before a confirmed managed switch, persist the current physical default by endpoint ID in a separate local recovery file. A restart or reopened wizard suggests that endpoint only when still active. Disconnected/changed devices require explicit selection. No automatic restoration or default changes at startup. If saving fails, automatic switching is refused and manual Windows Sound remains available. While a routing or microphone modal is open, tray start/exit cannot interrupt it, and routing setup is blocked during an update. Refresh endpoints before starting ordinary playback. Test restart while managed, device unplug/replug, unavailable saved output, restore, tray actions during wizard, and update interaction. Existing profiles remain separate.

@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private bool _syncingVolume;
     private bool _checkingUpdate;
     private bool _microphoneCheckOpen;
+    private bool _routingSetupOpen;
     private string? _managedSessionSource;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
@@ -274,6 +275,8 @@ public partial class MainWindow : Window
 
     private void OnManagedRouting(object sender, RoutedEventArgs e)
     {
+        if (_routingSetupOpen || _microphoneCheckOpen || _checkingUpdate || _isExiting) return;
+        _routingSetupOpen = true;
         try
         {
             if (_service.IsRunning)
@@ -288,11 +291,12 @@ public partial class MainWindow : Window
             LoadDevices();
         }
         catch (Exception ex) { StatusText.Text = $"Routing setup unavailable: {ex.Message}"; }
+        finally { _routingSetupOpen = false; }
     }
 
     private void OnMicrophoneCheck(object sender, RoutedEventArgs e)
     {
-        if (_microphoneCheckOpen) return;
+        if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _isExiting) return;
         if (_service.IsRunning)
         {
             if (MessageBox.Show("Stop multi-output for the microphone check?", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -358,7 +362,7 @@ public partial class MainWindow : Window
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
     {
-        if (_checkingUpdate || _isExiting) return;
+        if (_checkingUpdate || _isExiting || _routingSetupOpen || _microphoneCheckOpen) return;
         _checkingUpdate = true;
         UpdateBtn.IsEnabled = false;
         try
@@ -470,11 +474,12 @@ public partial class MainWindow : Window
 
     private void OnActionClick(object sender, RoutedEventArgs e)
     {
-        if (_microphoneCheckOpen) return;
+        if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _isExiting) return;
         try
         {
             if (!_service.IsRunning)
             {
+                if (!LoadDevices()) return;
                 var selected = Devices.Where(d => d.IsSelected && d.IsSecondary).ToList();
                 if (selected.Count == 0)
                 {
@@ -526,7 +531,7 @@ public partial class MainWindow : Window
 
     public void ExitApplication()
     {
-        if (_microphoneCheckOpen) return;
+        if (_microphoneCheckOpen || _routingSetupOpen) return;
         _isExiting = true;
         _telemetryTimer.Stop();
         if (_service.IsRunning) _service.Stop();
