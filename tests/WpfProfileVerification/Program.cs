@@ -62,7 +62,13 @@ internal static class Program
         // Instantiate the shipped binding markup without unrelated window
         // resources, code-behind or hardware. Bounds and snap settings remain.
         var clone=new XElement(element);
-        clone.Attribute("Style")?.Remove();
+        // Standalone controls do not have the main window's palette resources.
+        // Remove only visual resource references; keep the actual bindings,
+        // slider bounds and snapping behavior under test.
+        foreach (var visual in clone.Attributes().Where(a =>
+            a.Value.StartsWith("{StaticResource ",StringComparison.Ordinal) &&
+            (a.Name.LocalName=="Style" || a.Name.LocalName=="Foreground" || a.Name.LocalName=="Background")).ToArray())
+            visual.Remove();
         clone.Attribute("Click")?.Remove();
         clone.Attribute("ValueChanged")?.Remove();
         var control=(T)XamlReader.Parse(clone.ToString());
