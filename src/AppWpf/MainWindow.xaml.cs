@@ -320,7 +320,7 @@ public partial class MainWindow : Window
                 var now = Devices.Where(d => !d.IsVirtualCable && (d.IsDefault || d.IsSelected)).Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 return now.SetEquals(targets.Where(d => d.Participating).Select(d => d.Id));
             }
-            new MicrophoneCheckWindow(targets, ConfigurationUnchanged) { Owner = this }.ShowDialog();
+            new MicrophoneCheckWindow(targets, ConfigurationUnchanged, source.IsVirtualCable ? source.Id : null) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) { StatusText.Text = $"Microphone check unavailable: {ex.Message}"; }
         finally { _microphoneCheckOpen = false; }

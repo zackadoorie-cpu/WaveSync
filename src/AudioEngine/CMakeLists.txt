@@ -109,3 +109,7 @@ add_test(NAME RenderProbeTests COMMAND WaveSyncRenderProbeTests)
 add_executable(WaveSyncMeasurementWindowTests tests/measurement_window_tests.cpp)
 target_include_directories(WaveSyncMeasurementWindowTests PRIVATE src)
 add_test(NAME MeasurementWindowTests COMMAND WaveSyncMeasurementWindowTests)
+
+add_executable(WaveSyncManagedProbeGuardTests tests/managed_probe_guard_tests.cpp)
+target_include_directories(WaveSyncManagedProbeGuardTests PRIVATE src)
+add_test(NAME ManagedProbeGuardTests COMMAND WaveSyncManagedProbeGuardTests)

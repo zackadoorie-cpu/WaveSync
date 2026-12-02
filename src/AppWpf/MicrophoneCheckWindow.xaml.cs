@@ -15,12 +15,20 @@ public partial class MicrophoneCheckWindow : Window
     private bool _cancelRepeat;
     private readonly SpeakerProbeTarget[] _targets;
     private readonly Func<bool> _configurationUnchanged;
+    private readonly string? _managedSource;
     private readonly Dictionary<string, (string Name, AcousticSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
-    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers, Func<bool> configurationUnchanged)
+    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers, Func<bool> configurationUnchanged, string? managedSource)
     {
         _targets = speakers;
         _configurationUnchanged = configurationUnchanged;
+        _managedSource = managedSource;
         InitializeComponent();
+        ManagedPathBox.IsEnabled = managedSource != null;
+        PathHelpText.Text = managedSource != null
+            ? "Managed path uses the real loopback, jitter buffer and renderer at zero extra delay, with DSP bypassed and a fixed low-level cap. Pause all other audio and disable monitoring."
+            : "Managed-path measurement requires CABLE Input as Windows default. Isolated testing remains available.";
+        ManagedPathBox.Checked += (_, _) => ClearSummary();
+        ManagedPathBox.Unchecked += (_, _) => ClearSummary();
         SpeakerBox.ItemsSource = speakers;
         SpeakerBox.SelectedIndex = -1;
         Refresh();
@@ -65,8 +73,11 @@ public partial class MicrophoneCheckWindow : Window
         catch (Exception ex) { ResultText.Text = $"Check failed: {ex.Message}"; }
         finally { _busy = false; SetControls(true); }
     }
-    private void SetControls(bool enabled) =>
+    private void SetControls(bool enabled)
+    {
         CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = RepeatBtn.IsEnabled = ClearSummaryBtn.IsEnabled = PreviewDelayBtn.IsEnabled = enabled;
+        ManagedPathBox.IsEnabled = enabled && _managedSource != null;
+    }
 
     private async void OnSpeakerTest(object sender, RoutedEventArgs e)
     {
@@ -136,7 +147,11 @@ public partial class MicrophoneCheckWindow : Window
         { RepeatResult.Text = "Select a physical speaker and microphone."; return; }
         if (mic.Name.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase) || mic.Name.Contains("Stereo Mix", StringComparison.OrdinalIgnoreCase))
         { RepeatResult.Text = "Choose a physical microphone, not a loopback input."; return; }
-        if (System.Windows.MessageBox.Show($"Play three quiet chirps on {target.Name}, capturing {mic.Name} briefly for each trial? Lower playback volume, pause other audio, disable monitoring, and keep the mic still. No audio is saved or sent. No delays change.", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var managed = ManagedPathBox.IsChecked == true && _managedSource != null;
+        if (managed && !_configurationUnchanged())
+        { ClearSummary(); RepeatResult.Text = "Routing changed. Close diagnostics and reopen."; return; }
+        var mode = managed ? "managed WaveSync baseline (DSP off, zero delay)" : "isolated test stream";
+        if (System.Windows.MessageBox.Show($"Play three quiet chirps on {target.Name} via {mode}, capturing {mic.Name} briefly for each trial? Lower playback volume, pause all other audio, disable monitoring, and keep the mic still. The temporary path may carry other audio if it is not paused. No audio is saved or sent. No delays change.", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _busy = true;
         _cancelRepeat = false;
         SetControls(false);
@@ -151,7 +166,16 @@ public partial class MicrophoneCheckWindow : Window
             {
                 if (_cancelRepeat) break;
                 RepeatResult.Text = $"Trial {i + 1} of {AcousticRepeat.TrialCount} · keep the room quiet.";
-                var result = await Task.Run(() => { var code = AudioEngineNative.MeasureSpeaker(target.Id, mic.Id, out var report); return (code, report); });
+                if (managed && !_configurationUnchanged())
+                { ClearSummary(); RepeatResult.Text = "Routing changed. Measurements cleared."; return; }
+                var result = await Task.Run(() =>
+                {
+                    AudioEngineNative.AcousticReport report;
+                    int code = managed
+                        ? AudioEngineNative.MeasureManagedPath(_managedSource!, target.Id, mic.Id, out report)
+                        : AudioEngineNative.MeasureSpeaker(target.Id, mic.Id, out report);
+                    return (code, report);
+                });
                 if (_cancelRepeat) break;
                 if (result.code != 0 || result.report.Accepted != 1)
                 {
@@ -164,6 +188,7 @@ public partial class MicrophoneCheckWindow : Window
                 if (i + 1 < AcousticRepeat.TrialCount) await Task.Delay(500);
             }
             if (_cancelRepeat) { RepeatResult.Text = "Cancelled. No result retained; microphone is off."; return; }
+            if (managed && !_configurationUnchanged()) { ClearSummary(); RepeatResult.Text = "Routing changed. Measurements cleared."; return; }
             var summary = AcousticRepeat.Summarize(trials);
             if (summary == null)
             {
@@ -172,7 +197,7 @@ public partial class MicrophoneCheckWindow : Window
             }
             _summaries[target.Id] = (target.Name, summary);
             UpdateSummary();
-            RepeatResult.Text = $"Stable test-stream estimate: {summary.MedianMs:F1} ms\nTrial spread: {summary.SpreadMs:F1} ms · Lowest correlation: {summary.WorstCorrelation:F2}\nLargest software start bracket: {summary.WorstStartBracketMs:F2} ms\nDiagnostic only. Full streaming-path latency remains unmeasured. No delays changed.";
+            RepeatResult.Text = $"Stable {mode} estimate: {summary.MedianMs:F1} ms\nTrial spread: {summary.SpreadMs:F1} ms · Lowest correlation: {summary.WorstCorrelation:F2}\nLargest software start bracket: {summary.WorstStartBracketMs:F2} ms\nDiagnostic only. Normal concurrent playback timing is not verified. No delays changed.";
         }
         catch (Exception ex) { RepeatResult.Text = $"Repeatability check failed: {ex.Message}"; }
         finally { _busy = false; CancelRepeatBtn.IsEnabled = false; SetControls(true); }
@@ -202,7 +227,7 @@ public partial class MicrophoneCheckWindow : Window
         var plan = DelayPreview.Build(participants.Select(d => new DelayPreviewInput(d.Id, d.Name, d.Direct, _summaries[d.Id].Summary.MedianMs)).ToArray());
         DelayPreviewText.Text = plan.Error ?? (string.Join("\n", plan.Rows.Select(d =>
             $"{d.Name}: {d.ArrivalMs:F1} ms arrival → {(d.Direct ? "direct (fixed)" : $"+{d.ExtraDelayMs} ms")}")) +
-            "\n\nIllustrative offsets relative to the slowest test stream. These are absolute extra-delay estimates, not increments to current settings. Normal engine buffering and DSP may change timing. No settings applied.");
+            (ManagedPathBox.IsChecked == true ? "\n\nManaged single-output baseline, zero extra delay and DSP bypassed." : "\n\nIsolated test-stream comparison.") + "\nAbsolute extra-delay estimates, not increments. Normal concurrent playback and DSP may change timing. No settings applied.");
     }
 
     private void OnDone(object sender, RoutedEventArgs e) => Close();
