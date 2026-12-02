@@ -42,6 +42,7 @@ public:
     WaveSyncResult remove_output(const char* device_id);
 
     WaveSyncResult set_volume(const char* device_id, float volume);
+    WaveSyncResult set_filter(const char* device_id, uint32_t cutoff_hz, bool protect);
     WaveSyncResult set_delay(const char* device_id, uint32_t delay_ms);
     WaveSyncResult get_delay(const char* device_id, uint32_t* out_delay_ms);
     WaveSyncResult get_status(WaveSyncEngineStatus* status);
@@ -65,6 +66,8 @@ private:
         std::wstring id;
         float volume = 1.0f;
         uint32_t delay_ms = 0;
+        uint32_t cutoff_hz = 0;
+        bool protect = false;
     };
 
     void on_device_event(DeviceEventType type, const std::wstring& device_id);

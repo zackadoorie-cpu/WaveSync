@@ -7,3 +7,6 @@ This branch adds a standalone, allocation-free-in-processing speaker filter and 
 - Exact bypass, independent channel history, reset, block continuity, and sample rate tests.
 - Next: connect to per-output render thread with safe parameter changes and gain staging; add per-device settings and controls, profile persistence, A/B bypass and hardware testing.
 - Windows direct playback is excluded until managed routing (#9). Test 100–150 Hz on Logitech and 150–250 Hz on monitors only as starting points, not measured device specifications.
+
+## Preview 3 integration
+Optional per-secondary output bass cut and clip guard are now wired to the render thread. Atomic settings, fixed channel state, default-off behavior, profile persistence, and reconnect restoration. Changing cutoff resets filter history; may produce a transient. Direct playback excluded. No AI or room measurement in this patch.

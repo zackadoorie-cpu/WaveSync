@@ -214,7 +214,7 @@
                     <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
                     <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}"/>
                 </WrapPanel>
-                <TextBlock Text="Name and save a profile. Stop streaming before loading. Default volume controls Windows itself. Profiles do not restore system volume; direct playback cannot be delayed." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                <TextBlock Text="Save profiles with optional speaker filters. Stop streaming before loading. Direct Windows playback cannot be delayed or filtered." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="DevicesList">
@@ -297,6 +297,17 @@
                                                    FontSize="11" Foreground="#3E92E6"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="48"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Bass cut" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource QuietSlider}" Minimum="0" Maximum="500" TickFrequency="25" IsSnapToTickEnabled="True" IsEnabled="{Binding IsSecondary}" ToolTip="High-pass filter: 0 is bypass. Start around 100–150 Hz for small speakers." Value="{Binding HighPassHz, Mode=OneWay}" ValueChanged="OnHighPassChanged" Margin="0,0,6,0"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding HighPassDisplay}" FontSize="11" Foreground="#9B6CFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <CheckBox Content="Clip guard" IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}" Click="OnFilterChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Optional digital full-scale clamp, not physical speaker protection."/>
                                 </StackPanel>
                             </Grid>
                         </Border>

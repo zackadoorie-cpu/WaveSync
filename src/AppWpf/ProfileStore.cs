@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace WaveSync.Wpf;
 
-public sealed record ProfileDevice(string Id, string Name, bool Selected, double Volume, double Delay);
+public sealed record ProfileDevice(string Id, string Name, bool Selected, double Volume, double Delay, int HighPassHz = 0, bool Protect = false);
 public sealed record SpeakerProfile(string Name, ProfileDevice[] Devices);
 public sealed record ProfileDocument(int Version, SpeakerProfile[] Profiles);
 
@@ -54,7 +54,7 @@ public sealed class ProfileStore(string path)
         {
             if (d is null || string.IsNullOrWhiteSpace(d.Id) || d.Name is null || !ids.Add(d.Id) ||
                 !double.IsFinite(d.Volume) || d.Volume < 0 || d.Volume > 100 ||
-                !double.IsFinite(d.Delay) || d.Delay < 0 || d.Delay > 500)
+                !double.IsFinite(d.Delay) || d.Delay < 0 || d.Delay > 500 || d.HighPassHz < 0 || d.HighPassHz > 500)
                 throw new InvalidDataException("Invalid or duplicate device in profile.");
         }
     }

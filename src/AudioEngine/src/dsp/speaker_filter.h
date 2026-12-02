@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <numbers>
 #include <stdexcept>
-#include <vector>
+#include <array>
 
 namespace wavesync::dsp {
 // Foundation only: configure/reset outside the render callback. One instance
@@ -12,7 +12,8 @@ namespace wavesync::dsp {
 // Zero cutoff and disabled protection are an exact bypass.
 class SpeakerFilter {
     struct State { double z1 = 0, z2 = 0; };
-    std::vector<State> state_;
+    std::array<State, 32> state_{};
+    unsigned channels_ = 0;
     double b0_ = 1, b1_ = 0, b2_ = 0, a1_ = 0, a2_ = 0;
     bool highpass_ = false, protect_ = false;
 public:
@@ -20,7 +21,8 @@ public:
         if (rate < 8000 || rate > 384000 || channels == 0 || channels > 32 ||
             !std::isfinite(cutoff) || cutoff < 0 || cutoff > 500)
             throw std::invalid_argument("Invalid speaker filter settings");
-        state_.assign(channels, {});
+        channels_ = channels;
+        reset();
         protect_ = protection;
         highpass_ = cutoff > 0;
         if (!highpass_) { b0_ = 1; b1_ = b2_ = a1_ = a2_ = 0; return; }
@@ -36,10 +38,10 @@ public:
     }
     void reset() noexcept { for (auto& s : state_) s = {}; }
     void process(float* data, std::size_t frames) noexcept {
-        if ((!highpass_ && !protect_) || !data || state_.empty()) return;
+        if ((!highpass_ && !protect_) || !data || channels_ == 0) return;
         for (std::size_t i = 0; i < frames; ++i)
-            for (std::size_t ch = 0; ch < state_.size(); ++ch) {
-                auto& sample = data[i * state_.size() + ch];
+            for (std::size_t ch = 0; ch < channels_; ++ch) {
+                auto& sample = data[i * channels_ + ch];
                 auto& s = state_[ch];
                 double x = std::isfinite(sample) ? sample : 0.0;
                 if (highpass_) {

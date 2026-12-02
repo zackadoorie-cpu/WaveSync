@@ -115,6 +115,12 @@ public class AudioEngineService : IAudioEngineService
         ThrowIfError(result, "Failed to set volume");
     }
 
+    public void SetFilter(string deviceId, uint cutoffHz, bool protect)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetFilter(_engine, deviceId, cutoffHz, protect ? 1 : 0), "Failed to set speaker filter");
+    }
+
     public void SetDelay(string deviceId, uint delayMs)
     {
         EnsureNotDisposed();
