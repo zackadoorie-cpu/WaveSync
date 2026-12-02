@@ -164,6 +164,17 @@ try
     for(int i=0;i<=60;i++) queueReport=steadyQueue.Add(new(i*500,3,48000,2400,48000,0,0,0));
     Check(queueReport?.ChangeMs==0&&queueReport.State=="roughly steady","steady queue");
     Check(steadyQueue.Add(new(34000,3,48000,2400,48000,0,0,0))?.ChangeMs==null,"sampling gap resets trend");
+    var startupExe=Path.Combine(root,"old version","WaveSyncEnhanced.exe");
+    var nextExe=Path.Combine(root,"new version","WaveSyncEnhanced.exe");
+    var startupCommand=StartupCommand.Build(startupExe,true);
+    Check(StartupCommand.TryRead(startupCommand,out var startupPath,out var startMinimized)&&startupPath==startupExe&&startMinimized,"startup path quoting and minimized");
+    Check(StartupCommand.TryRead(StartupCommand.Build(startupExe,false),out _,out var visibleStart)&&!visibleStart,"visible startup");
+    Check(StartupCommand.Retarget(startupCommand,startupExe,nextExe)==StartupCommand.Build(nextExe,true),"update preserves startup preference");
+    Check(StartupCommand.Retarget(null,startupExe,nextExe)==null,"disabled startup remains disabled");
+    Check(StartupCommand.Retarget(startupCommand,nextExe,startupExe)==null,"different registered version unchanged");
+    Check(!StartupCommand.TryRead(startupCommand+" --unexpected",out _,out _),"unknown arguments rejected");
+    Check(!StartupCommand.TryRead("unquoted.exe --startup",out _,out _),"unquoted command rejected");
+    try { StartupCommand.Build("WaveSyncEnhanced.exe",true);throw new Exception("relative startup accepted"); } catch(ArgumentException) {}
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

@@ -1,7 +1,7 @@
 <Application x:Class="WaveSync.Wpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <!-- Matched to app.ico: deep navy + electric blue + vivid purple -->
         <Color x:Key="Bg">#0B0E1C</Color>

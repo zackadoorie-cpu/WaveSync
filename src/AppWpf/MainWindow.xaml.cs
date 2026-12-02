@@ -131,6 +131,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnStartupSettings(object sender,RoutedEventArgs e)
+    {
+        if(!CanSwitchProfile)return;
+        var dialog=new StartupSettingsWindow { Owner=this };
+        if(dialog.ShowDialog()==true)StatusText.Text="Windows startup preference saved.";
+    }
+
     private void OnSaveProfile(object sender, RoutedEventArgs e)
     {
         try
@@ -541,7 +548,14 @@ public partial class MainWindow : Window
             if (MessageBox.Show("Update downloaded and checksum verified. Stop multi-output and launch the new version now? Choose No to open its folder instead.", "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
                 if (_service.IsRunning) { _service.Stop(); SetIdleUi("Stopped for update."); }
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! });
+                var launch=new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! };
+                launch.ArgumentList.Add("--update-launch");
+                try { WindowsStartup.RetargetAfterUpdate(exe); }
+                catch(Exception ex)
+                {
+                    MessageBox.Show($"The update is verified, but its startup entry could not be migrated: {ex.Message}. Open Startup settings in the new version and apply again.","Startup settings",MessageBoxButton.OK,MessageBoxImage.Warning);
+                }
+                using var process=System.Diagnostics.Process.Start(launch) ?? throw new InvalidOperationException("Could not launch update.");
                 ExitApplication();
             }
             else
