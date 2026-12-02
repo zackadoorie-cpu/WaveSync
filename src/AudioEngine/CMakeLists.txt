@@ -75,3 +75,7 @@ set_target_properties(WaveSyncRingBufferTests PROPERTIES
 add_executable(WaveSyncSpeakerFilterTests tests/speaker_filter_tests.cpp)
 target_include_directories(WaveSyncSpeakerFilterTests PRIVATE src)
 add_test(NAME SpeakerFilterTests COMMAND WaveSyncSpeakerFilterTests)
+
+add_executable(WaveSyncToneEqTests tests/tone_eq_tests.cpp)
+target_include_directories(WaveSyncToneEqTests PRIVATE src)
+add_test(NAME ToneEqTests COMMAND WaveSyncToneEqTests)

@@ -307,6 +307,30 @@
                                         <Slider Grid.Column="1" Style="{StaticResource QuietSlider}" Minimum="0" Maximum="500" TickFrequency="25" IsSnapToTickEnabled="True" IsEnabled="{Binding IsSecondary}" ToolTip="High-pass filter: 0 is bypass. Start around 100–150 Hz for small speakers." Value="{Binding HighPassHz, Mode=OneWay}" ValueChanged="OnHighPassChanged" Margin="0,0,6,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding HighPassDisplay}" FontSize="11" Foreground="#9B6CFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>
+                                    <Expander Header="Tone EQ" IsEnabled="{Binding IsSecondary}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,8,0,0">
+                                        <StackPanel>
+                                            <CheckBox Content="Enable EQ / A-B" IsChecked="{Binding EqEnabled, Mode=OneWay}" Click="OnEqToggle" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0"/>
+                                            <Grid Margin="0,5,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Bass 120 Hz" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                                <Slider Grid.Column="1" Tag="Bass" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding BassDb, Mode=OneWay}" ValueChanged="OnEqBandChanged" Margin="0,0,5,0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding BassDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <Grid Margin="0,5,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Mid 1 kHz" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                                <Slider Grid.Column="1" Tag="Mid" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding MidDb, Mode=OneWay}" ValueChanged="OnEqBandChanged" Margin="0,0,5,0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding MidDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <Grid Margin="0,5,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="Treble 6 kHz*" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                                <Slider Grid.Column="1" Tag="Treble" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding TrebleDb, Mode=OneWay}" ValueChanged="OnEqBandChanged" Margin="0,0,5,0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding TrebleDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <TextBlock Text="Auto headroom · *treble center lower at low sample rates" FontSize="10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Expander>
                                     <CheckBox Content="Clip guard" IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}" Click="OnFilterChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Optional digital full-scale clamp, not physical speaker protection."/>
                                 </StackPanel>
                             </Grid>

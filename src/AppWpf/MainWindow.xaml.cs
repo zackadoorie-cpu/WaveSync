@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private void RememberDevices()
     {
         foreach (var d in Devices)
-            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect);
+            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled);
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -235,7 +235,11 @@ public partial class MainWindow : Window
                     VolumePercent = vol,
                     DelayMs = delay,
                     HighPassHz = known ? prev!.HighPassHz : 0,
-                    Protect = known && prev!.Protect
+                    Protect = known && prev!.Protect,
+                    BassDb = known ? prev!.BassDb : 0,
+                    MidDb = known ? prev!.MidDb : 0,
+                    TrebleDb = known ? prev!.TrebleDb : 0,
+                    EqEnabled = known && prev!.EqEnabled
                 });
             }
 
@@ -270,6 +274,7 @@ public partial class MainWindow : Window
                 _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
                 _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
+                ApplyEq(item);
             }
             else
             {
@@ -344,6 +349,36 @@ public partial class MainWindow : Window
         finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
     }
 
+    private void ApplyEq(DeviceItem item) =>
+        _service.SetEq(item.Id, item.BassDb, item.MidDb, item.TrebleDb, item.EqEnabled);
+
+    private void OnEqToggle(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.CheckBox cb || cb.DataContext is not DeviceItem item) return;
+        item.EqEnabled = cb.IsChecked == true;
+        TryLiveEq(item);
+    }
+
+    private void OnEqBandChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loadingDevices || sender is not System.Windows.Controls.Slider slider || slider.DataContext is not DeviceItem item || !slider.IsLoaded || (!slider.IsMouseCaptureWithin && !slider.IsKeyboardFocusWithin)) return;
+        var value = (int)Math.Round(e.NewValue);
+        switch (slider.Tag as string)
+        {
+            case "Bass": item.BassDb = value; break;
+            case "Mid": item.MidDb = value; break;
+            case "Treble": item.TrebleDb = value; break;
+        }
+        TryLiveEq(item);
+    }
+
+    private void TryLiveEq(DeviceItem item)
+    {
+        if (_loadingDevices || _isExiting || !_service.IsRunning || !item.IsSelected || !item.IsSecondary) return;
+        try { ApplyEq(item); }
+        catch (Exception ex) { StatusText.Text = $"EQ unavailable: {ex.Message}"; }
+    }
+
     private void OnFilterChanged(object sender, RoutedEventArgs e)
     {
         if (_loadingDevices || _isExiting || !_service.IsRunning || sender is not FrameworkElement fe ||
@@ -388,6 +423,7 @@ public partial class MainWindow : Window
                     _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
                     _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
+                ApplyEq(item);
                 }
 
                 _service.Start();
@@ -461,6 +497,13 @@ public class DeviceItem : INotifyPropertyChanged
     private double _delayMs;
     private int _highPassHz;
     private bool _protect;
+    private int _bassDb, _midDb, _trebleDb;
+    private bool _eqEnabled;
+    public int BassDb { get => _bassDb; set => SetBand(ref _bassDb, value, nameof(BassDb)); }
+    public int MidDb { get => _midDb; set => SetBand(ref _midDb, value, nameof(MidDb)); }
+    public int TrebleDb { get => _trebleDb; set => SetBand(ref _trebleDb, value, nameof(TrebleDb)); }
+    private void SetBand(ref int field, int value, string name) { value = Math.Clamp(value, -6, 6); if (field == value) return; field = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)); }
+    public bool EqEnabled { get => _eqEnabled; set { if (_eqEnabled == value) return; _eqEnabled = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EqEnabled))); } }
     public int HighPassHz
     {
         get => _highPassHz;
