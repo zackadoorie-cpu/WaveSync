@@ -43,7 +43,12 @@ inline std::optional<Detection> detect(std::span<const float> recording,
        recording.size()<static_cast<size_t>(last_lag)+probe_samples ||
        recording.size()>max_lag_samples+probe_samples)
         return std::nullopt;
-    for(float s:recording) if(!std::isfinite(s)) return std::nullopt;
+    unsigned clipped_total=0;
+    for(float s:recording) {
+        if(!std::isfinite(s)) return std::nullopt;
+        if(std::abs(s)>=.999f)++clipped_total;
+    }
+    if(clipped_total>probe_samples/100)return std::nullopt;
     const auto ref=probe();
     double mean=0;
     for(float s:ref)mean+=s;
@@ -52,7 +57,9 @@ inline std::optional<Detection> detect(std::span<const float> recording,
     double ref_power=0;
     for(size_t j=0;j<ref.size();++j){centered[j]=ref[j]-mean;ref_power+=centered[j]*centered[j];}
     std::vector<double> scores(last_lag-first_lag+1);
+    std::vector<double> strengths(scores.size());
     Detection best{};
+    double best_strength=0;
     for(unsigned lag=first_lag;lag<=last_lag;++lag){
         double sum=0,power=0,dot=0;
         unsigned clipped=0;
@@ -64,14 +71,21 @@ inline std::optional<Detection> detect(std::span<const float> recording,
         const double centered_power=power-sum*sum/ref.size();
         if(centered_power<ref.size()*1e-8 || clipped>ref.size()/100)continue;
         const double score=std::min(1.0,std::abs(dot)/std::sqrt(centered_power*ref_power));
+        const double strength=std::abs(dot)/ref_power;
         scores[lag-first_lag]=score;
-        if(score>best.score){best.lag_samples=lag;best.score=score;}
+        strengths[lag-first_lag]=strength;
+        if(score>=min_score&&strength>best_strength){best.lag_samples=lag;best.score=score;best_strength=strength;}
     }
     // Nearby autocorrelation sidelobes are not separate arrivals. Competing
     // distinct echoes/probes outside 5 ms must be clearly weaker.
+    if(best_strength<=0)return std::nullopt;
     for(unsigned lag=first_lag;lag<=last_lag;++lag){
         const unsigned distance=lag>best.lag_samples?lag-best.lag_samples:best.lag_samples-lag;
-        if(distance>analysis_rate/200)best.competing_score=std::max(best.competing_score,scores[lag-first_lag]);
+        if(distance>analysis_rate/200){
+            const auto i=lag-first_lag;
+            const double weighted=scores[i]*std::min(1.0,strengths[i]/best_strength);
+            best.competing_score=std::max(best.competing_score,weighted);
+        }
     }
     if(best.score<min_score || best.score-best.competing_score<min_margin)return std::nullopt;
     return best;
