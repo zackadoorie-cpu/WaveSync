@@ -115,6 +115,12 @@ public class AudioEngineService : IAudioEngineService
         ThrowIfError(result, "Failed to set volume");
     }
 
+    public void SetDynamics(string deviceId, uint mode)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetDynamics(_engine, deviceId, mode), "Failed to set dynamics");
+    }
+
     public void SetEq(string deviceId, int bass, int mid, int treble, bool enabled)
     {
         EnsureNotDisposed();

@@ -200,6 +200,9 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_set_volume", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int SetVolume(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, float volume);
 
+    [DllImport(DllName, EntryPoint = "wavesync_set_device_dynamics", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int SetDynamics(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, uint mode);
+
     [DllImport(DllName, EntryPoint = "wavesync_set_device_eq", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int SetEq(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, int bass, int mid, int treble, int enabled);
 

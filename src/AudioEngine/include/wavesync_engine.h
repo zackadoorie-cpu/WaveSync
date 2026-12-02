@@ -164,6 +164,8 @@ WAVESYNC_API WaveSyncResult wavesync_set_volume(
  * Set synchronization delay for a specific output device (0 to 500 ms).
  * @param delay_ms  Delay in milliseconds (0 = no extra delay).
  */
+WAVESYNC_API WaveSyncResult wavesync_set_device_dynamics(WaveSyncEngine engine, const char* device_id, uint32_t mode);
+
 WAVESYNC_API WaveSyncResult wavesync_set_device_eq(WaveSyncEngine engine, const char* device_id, int32_t bass, int32_t mid, int32_t treble, int32_t enabled);
 
 WAVESYNC_API WaveSyncResult wavesync_set_device_filter(WaveSyncEngine engine, const char* device_id, uint32_t cutoff_hz, int32_t protect);
