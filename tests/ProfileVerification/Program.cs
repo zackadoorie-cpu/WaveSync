@@ -223,6 +223,25 @@ try
     string releaseJson=System.Text.Json.JsonSerializer.Serialize(new[]{new{draft=false,tag_name="v1.2.0-preview.9",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip.sha256",size=66L}}},new{draft=false,tag_name="v1.2.0-preview.25",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip.sha256",size=66L}}}});
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.8")?.Version=="1.2.0-preview.25","numeric latest release selection");
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.25")==null,"current version not offered");
+    using(var failed=new HttpClient(new UpdateTestHandler((_,_)=>throw new HttpRequestException("normal route failed"))))
+    using(var alternate=new HttpClient(new UpdateTestHandler((_,_)=>new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("alternate")})))
+    {
+        var result=ReleaseUpdater.ReadWithFallbackAsync(failed,alternate,"https://example.invalid",32,TimeSpan.FromSeconds(1)).GetAwaiter().GetResult();
+        Check(result.Ipv4&&result.Content=="alternate","alternate transport recovery");
+    }
+    var offlineZip=Path.Combine(root,"WaveSyncEnhanced-1.2.0-preview.26-win-x64.zip");
+    using(var z=System.IO.Compression.ZipFile.Open(offlineZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        foreach(var name in new[]{"WaveSyncEnhanced.exe","WaveSyncEngine.dll"})
+        {using var writer=new StreamWriter(z.CreateEntry(name).Open());writer.Write("synthetic test file");}
+    }
+    var offlineHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(offlineZip)));
+    var installRoot=Path.Combine(root,"offline-versions");
+    var offlineExe=ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.25",installRoot).GetAwaiter().GetResult();
+    Check(File.Exists(offlineExe)&&File.Exists(Path.Combine(Path.GetDirectoryName(offlineExe)!,"WaveSyncEngine.dll")),"offline package staged with both files");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
+    Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

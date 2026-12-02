@@ -189,6 +189,7 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                <Button Name="LocalUpdateBtn" Content="Install ZIP" Click="OnInstallLocalUpdate" Style="{StaticResource GhostButton}" Margin="0,0,6,0" ToolTip="Install a trusted update and SHA-256 checksum without GitHub"/>
                 <Button Name="RefreshBtn" Content="Refresh devices" Click="OnRefreshClick" Style="{StaticResource GhostButton}"/>
             </StackPanel>
         </Grid>
