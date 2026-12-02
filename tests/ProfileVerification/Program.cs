@@ -34,6 +34,11 @@ try
     File.WriteAllText(path, "{\"Version\":2,\"Profiles\":[]}");
     Reject(() => store.Save(new("New", devices)));
     Check(!Directory.EnumerateFiles(root, "*.tmp").Any(), "No temporary files");
-    Console.WriteLine("Profile store checks passed.");
+    Check(ReleaseUpdater.Compare("v1.2.0-preview.10", "1.2.0-preview.2") > 0, "Numeric preview order");
+    Check(ReleaseUpdater.Compare("1.2.0", "1.2.0-preview.99") > 0, "Stable newer than preview");
+    Check(ReleaseUpdater.Compare("1.3.0-preview.1", "1.2.9") > 0, "Core version order");
+    Check(ReleaseUpdater.ParseVersion("v1.2.0-preview.2/evil") == null, "Unsafe version rejected");
+    Check(ReleaseUpdater.ParseVersion("v1.2.0-beta") == null, "Unknown channel rejected");
+    Console.WriteLine("Profile store and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

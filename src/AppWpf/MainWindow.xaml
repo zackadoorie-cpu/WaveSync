@@ -187,9 +187,10 @@
                 </StackPanel>
             </StackPanel>
 
-            <Button Grid.Column="1" Name="RefreshBtn" Content="Refresh devices"
-                    Click="OnRefreshClick" Style="{StaticResource GhostButton}"
-                    VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                <Button Name="RefreshBtn" Content="Refresh devices" Click="OnRefreshClick" Style="{StaticResource GhostButton}"/>
+            </StackPanel>
         </Grid>
 
         <!-- Status -->
@@ -213,7 +214,7 @@
                     <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
                     <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}"/>
                 </WrapPanel>
-                <TextBlock Text="Name and save a profile. Stop streaming before loading. The Windows default always plays directly; use Windows volume for it." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                <TextBlock Text="Name and save a profile. Stop streaming before loading. Default volume controls Windows itself. Profiles do not restore system volume; direct playback cannot be delayed." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="DevicesList">
@@ -272,7 +273,7 @@
                                                    VerticalAlignment="Center"/>
                                         <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
                                                 Minimum="0" Maximum="100"
-                                                IsEnabled="{Binding IsSecondary}" ToolTip="Default playback volume is controlled by Windows." Value="{Binding VolumePercent}"
+                                                IsEnabled="{Binding CanAdjustVolume}" ToolTip="{Binding VolumeHint}" Value="{Binding VolumePercent}"
                                                 ValueChanged="OnVolumeChanged" Margin="0,0,6,0"/>
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding VolumePercent, StringFormat={}{0:0}}"
@@ -285,14 +286,14 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="36"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Delay" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                        <TextBlock Text="{Binding DelayLabel}" FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                    VerticalAlignment="Center"/>
                                         <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
                                                 Minimum="0" Maximum="500"
                                                 IsEnabled="{Binding IsSecondary}" ToolTip="Default playback is not delayed by WaveSync." Value="{Binding DelayMs}"
                                                 ValueChanged="OnDelayChanged" Margin="0,0,6,0"/>
                                         <TextBlock Grid.Column="2"
-                                                   Text="{Binding DelayMs, StringFormat={}{0:0}}"
+                                                   Text="{Binding DelayDisplay}"
                                                    FontSize="11" Foreground="#3E92E6"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>

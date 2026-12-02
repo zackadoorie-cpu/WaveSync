@@ -1,10 +1,10 @@
-# WaveSync Enhanced 1.2.0-preview.1 — hardware test
+# WaveSync Enhanced 1.2.0-preview.2 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
 1. Exit the original WaveSync from its tray menu. Do not run both engines simultaneously.
 2. Extract the entire downloaded artifact ZIP to a separate folder. Run WaveSyncEnhanced.exe from there; keep the accompanying files.
-3. Disable Realtek Stereo Mix listening if still enabled. Confirm the Windows default playback device. Its direct playback is always active and controlled by Windows; profiles control secondary outputs only.
+3. Disable Realtek Stereo Mix listening if still enabled. Confirm the Windows default playback device. Its direct playback is always active. Its volume slider adjusts the Windows endpoint master volume; profiles do not restore that system setting, and delay is unavailable for direct playback.
 4. Select secondary USB/Bluetooth/HDMI endpoints, set safe volumes and delays, start playback. Confirm sound and check for echo.
 5. Save Dialogue profile with the actual working settings (e.g. Lenovo 60%, Logitech 30% if both are secondary); if one is default use Windows volume instead.
 6. Stop, adjust selections, save Music, load Dialogue, confirm displayed settings, restart. Test missing devices, reconnect, app restart, default device changes and repeated stop/start.
@@ -12,3 +12,7 @@ Based on WaveSync by Indal Singh; MIT license included. This is an unsigned deve
 8. To roll back, exit preview and launch the original WaveSync. Preview profiles live under %LOCALAPPDATA%\WaveSyncEnhanced\profiles.json. No installer or automatic startup changes.
 
 CI verifies compilation and deterministic persistence/native ring buffer tests, not physical audio quality.
+
+## Preview 2 checks
+- Adjust Lenovo as Windows default while idle and streaming; Windows volume should follow. Change Windows volume externally then Refresh devices to read it. Mute is not changed. Delay remains unavailable for direct playback; use another default if Lenovo needs managed delay.
+- Check updates queries the official fork releases. Only a newer supported version with a ZIP and SHA-256 asset is offered. Explicit approval downloads and verifies it, extracts into a new local version folder, and optionally stops streaming and launches it. No silent overwrite; old version remains usable. Profiles remain shared locally. Checksum protects integrity, not publisher authenticity; builds are unsigned.
