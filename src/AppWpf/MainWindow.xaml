@@ -259,6 +259,7 @@
                                                TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding RoleLabel}" FontSize="11"
                                                Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding QueueHealth}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" ToolTip="Approximate software buffer health, not acoustic latency or clock rate. Trend resets on delay changes, dropouts or renderer replacement."/>
                                 </StackPanel>
 
                                 <Border Grid.Column="2" CornerRadius="8" Padding="8,3" Margin="0,0,14,0"

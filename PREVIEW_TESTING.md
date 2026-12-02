@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.20 — hardware test
+# WaveSync Enhanced 1.2.0-preview.21 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -70,3 +70,6 @@ Right-click WaveSync tray icon, Saved profiles. Names are refreshed from the val
 
 ## Preview 20 — EQ persistence hotfix
 Tone EQ enable and all three bands use two-way immediate model bindings. High-pass and clip guard also use model change notifications for live updates, rather than focus-dependent value handlers. Device reconstruction initializes saved settings before attaching listeners, then snapshots that same model for profiles. Windows CI adds an STA WPF regression test instantiating the shipped control bindings, changing values without focus, saving/reloading and verifying re-enable retains bands. No profile schema change. If older saves already contain zero bands, re-enter the preferred values once and Save/Replace the profile. Test moving each slider by track click, drag and keyboard, save/load, refresh, tray switch and active playback. Physical sound remains hardware-dependent.
+
+## Preview 21 — output queue diagnostics
+During ordinary playback, each selected managed renderer shows approximate software queued milliseconds, underruns, overruns and a smoothed 30-second queue trend. Samples are read under engine lifecycle lock using existing atomic counters; no audio sample processing or correction is added. A renderer replacement, delay edit, buffer fault or sampling gap restarts observation. Direct Windows playback cannot report a WaveSync queue. Test long playback with wired and Bluetooth, changing delay, stopping, reconnecting and switching profiles. A trend is not hardware clock drift or acoustic latency; silence, capture scheduling and buffer behavior affect it. No profile changes or automatic timing adjustment.

@@ -160,6 +160,12 @@ public class AudioEngineService : IAudioEngineService
         return delayMs;
     }
 
+    internal AudioEngineNative.NativeOutputHealth? GetOutputHealth(string id)
+    {
+        EnsureNotDisposed();
+        return AudioEngineNative.GetOutputHealth(_engine,id,out var health)==0 ? health : null;
+    }
+
     public EngineStatus GetStatus()
     {
         EnsureNotDisposed();

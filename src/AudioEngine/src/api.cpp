@@ -207,6 +207,12 @@ WAVESYNC_API WaveSyncResult wavesync_get_device_delay(
  * Status & Diagnostics
  * ============================================================ */
 
+WAVESYNC_API WaveSyncResult wavesync_get_output_health(WaveSyncEngine engine,const char* id,WaveSyncOutputHealth* health) {
+    if (!engine) return WAVESYNC_ERROR_INVALID_ARG;
+    try { return static_cast<Engine*>(engine)->get_output_health(id,health); }
+    catch (...) { return WAVESYNC_ERROR_UNKNOWN; }
+}
+
 WAVESYNC_API WaveSyncResult wavesync_get_status(
     WaveSyncEngine engine,
     WaveSyncEngineStatus* out_status
