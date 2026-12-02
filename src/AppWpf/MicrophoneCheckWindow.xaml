@@ -1,0 +1,21 @@
+<Window x:Class="WaveSync.Wpf.MicrophoneCheckWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="WaveSync · AutoSync microphone check" Width="520" SizeToContent="Height"
+    MaxHeight="600" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+    Background="#101322" Foreground="#F0F2FA" FontFamily="Segoe UI" FontSize="13">
+    <StackPanel Margin="22">
+        <TextBlock Text="AutoSync · microphone readiness" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="Choose a physical microphone near your listening position. This two-second check measures signal level and packet timing only; it does not play sound or change delays." TextWrapping="Wrap" Margin="0,8,0,12"/>
+        <ComboBox Name="MicBox" DisplayMemberPath="Name" MinHeight="32" AutomationProperties.Name="Recording endpoint"/>
+        <TextBlock Text="Do not select CABLE Output, Stereo Mix or another virtual loopback device. Pause other audio and speak normally during the check. No recording is saved or transmitted." TextWrapping="Wrap" Foreground="#A6AEC8" Margin="0,8,0,12"/>
+        <WrapPanel>
+            <Button Name="RefreshBtn" Content="Refresh microphones" Click="OnRefresh" Padding="10,7" Margin="0,0,8,0"/>
+            <Button Name="CheckBtn" Content="Start 2-second check" Click="OnCheck" Padding="10,7"/>
+        </WrapPanel>
+        <Border Background="#1A2036" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+            <TextBlock Name="ResultText" Text="Microphone is off." TextWrapping="Wrap"/>
+        </Border>
+        <Button Name="DoneBtn" Content="Close" Click="OnDone" Padding="10,7" HorizontalAlignment="Right" Margin="0,14,0,0"/>
+    </StackPanel>
+</Window>

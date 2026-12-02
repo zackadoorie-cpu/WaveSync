@@ -216,6 +216,7 @@
                 </WrapPanel>
                 <WrapPanel Margin="0,7,0,0">
                     <Button Content="Speaker routing setup…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
+                    <Button Content="AutoSync mic check…" Click="OnMicrophoneCheck" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
                     <TextBlock Name="RoutingText" Text="Direct mode" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </WrapPanel>
                 <TextBlock Text="Stop before loading profiles. Use speaker routing setup to unlock DSP on your default speaker." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>

@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private bool _initialEnumeration = true;
     private bool _syncingVolume;
     private bool _checkingUpdate;
+    private bool _microphoneCheckOpen;
     private string? _managedSessionSource;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
@@ -289,6 +290,22 @@ public partial class MainWindow : Window
         catch (Exception ex) { StatusText.Text = $"Routing setup unavailable: {ex.Message}"; }
     }
 
+    private void OnMicrophoneCheck(object sender, RoutedEventArgs e)
+    {
+        if (_microphoneCheckOpen) return;
+        if (_service.IsRunning)
+        {
+            if (MessageBox.Show("Stop multi-output for the microphone check?", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _service.Stop();
+            _managedSessionSource = null;
+            SetIdleUi("Stopped for microphone check.");
+        }
+        _microphoneCheckOpen = true;
+        try { new MicrophoneCheckWindow { Owner = this }.ShowDialog(); }
+        catch (Exception ex) { StatusText.Text = $"Microphone check unavailable: {ex.Message}"; }
+        finally { _microphoneCheckOpen = false; }
+    }
+
     private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
 
     private void OnDeviceSelectionChanged(object sender, RoutedEventArgs e)
@@ -453,6 +470,7 @@ public partial class MainWindow : Window
 
     private void OnActionClick(object sender, RoutedEventArgs e)
     {
+        if (_microphoneCheckOpen) return;
         try
         {
             if (!_service.IsRunning)
@@ -508,6 +526,7 @@ public partial class MainWindow : Window
 
     public void ExitApplication()
     {
+        if (_microphoneCheckOpen) return;
         _isExiting = true;
         _telemetryTimer.Stop();
         if (_service.IsRunning) _service.Stop();
