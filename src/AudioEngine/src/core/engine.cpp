@@ -3,6 +3,7 @@
  */
 
 #include "engine.h"
+#include "routing_policy.h"
 #include <cstring>
 #include <algorithm>
 #include <cmath>
@@ -72,6 +73,11 @@ void Engine::enqueue_routing_refresh(bool restart_capture) {
 
             device_manager_.refresh_devices();
             std::wstring current_default = device_manager_.get_default_device_id();
+            if (!managed_source_id_.empty() &&
+                !routing::source_allowed(managed_source_id_, current_default, device_manager_.is_device_available(current_default))) {
+                stop_locked();
+                return;
+            }
             const bool default_changed = (current_default != capture_default_id_);
 
             if (restart || default_changed) {
@@ -105,7 +111,7 @@ void Engine::fanout_audio(const float* data, uint32_t frames) {
 
 WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_t channels, uint32_t rate) {
     std::wstring default_id = device_manager_.get_default_device_id();
-    if (!default_id.empty() && sel.id == default_id) {
+    if (!routing::output_allowed(sel.id, capture_default_id_, default_id)) {
         return WAVESYNC_OK; // Default plays natively — skip to avoid feedback
     }
 
@@ -186,10 +192,15 @@ void Engine::restart_capture_and_resync_locked() {
         }
     }
 
+    const auto source_id = device_manager_.get_default_device_id();
+    if (!routing::source_allowed(managed_source_id_, source_id, device_manager_.is_device_available(source_id))) {
+        stop_locked();
+        return;
+    }
     capture_ = std::make_unique<LoopbackCapture>();
     HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
         fanout_audio(data, frames);
-    });
+    }, source_id);
 
     if (FAILED(hr) || FAILED(capture_->start())) {
         capture_.reset();
@@ -198,7 +209,7 @@ void Engine::restart_capture_and_resync_locked() {
         return;
     }
 
-    capture_default_id_ = device_manager_.get_default_device_id();
+    capture_default_id_ = source_id;
     resync_outputs_for_routing_locked();
 }
 
@@ -221,6 +232,14 @@ WaveSyncResult Engine::initialize() {
     return WAVESYNC_OK;
 }
 
+WaveSyncResult Engine::set_managed_source(const char* id) {
+    if (!id) return WAVESYNC_ERROR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (running_.load(std::memory_order_acquire)) return WAVESYNC_ERROR_ALREADY_RUNNING;
+    managed_source_id_ = utf8_to_wide(id);
+    return WAVESYNC_OK;
+}
+
 WaveSyncResult Engine::start() {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -231,10 +250,14 @@ WaveSyncResult Engine::start() {
         return WAVESYNC_ERROR_INVALID_ARG;
     }
 
+    if (FAILED(device_manager_.refresh_devices())) return WAVESYNC_ERROR_COM;
+    const auto default_id = device_manager_.get_default_device_id();
+    if (!routing::source_allowed(managed_source_id_, default_id, device_manager_.is_device_available(default_id)))
+        return WAVESYNC_ERROR_DISCONNECTED;
     capture_ = std::make_unique<LoopbackCapture>();
     HRESULT hr = capture_->initialize([this](const float* data, uint32_t frames) {
         fanout_audio(data, frames);
-    });
+    }, default_id);
     if (FAILED(hr)) {
         capture_.reset();
         return (hr == AUDCLNT_E_UNSUPPORTED_FORMAT) ? WAVESYNC_ERROR_FORMAT : WAVESYNC_ERROR_AUDIO_CLIENT;
@@ -242,13 +265,13 @@ WaveSyncResult Engine::start() {
 
     uint32_t cap_channels = capture_->channels();
     uint32_t cap_rate = capture_->sample_rate();
-    std::wstring default_id = device_manager_.get_default_device_id();
+    capture_default_id_ = default_id;
 
     outputs_.clear();
     publish_outputs_locked();
 
     for (const auto& sel : selected_devices_) {
-        if (!default_id.empty() && sel.id == default_id) {
+        if (!routing::output_allowed(sel.id, capture_default_id_, device_manager_.get_default_device_id())) {
             continue;
         }
 
@@ -276,6 +299,11 @@ WaveSyncResult Engine::start() {
         }
     }
 
+    if (!managed_source_id_.empty() &&
+        (outputs_.empty() || !routing::source_allowed(managed_source_id_, device_manager_.get_default_device_id(), device_manager_.is_device_available(managed_source_id_)))) {
+        stop_locked();
+        return WAVESYNC_ERROR_DISCONNECTED;
+    }
     publish_outputs_locked();
 
     hr = capture_->start();
@@ -286,8 +314,14 @@ WaveSyncResult Engine::start() {
         return WAVESYNC_ERROR_AUDIO_CLIENT;
     }
 
-    for (auto& entry : outputs_) {
-        entry.device->start();
+    // Report start success only if at least one output actually starts.
+    outputs_.erase(std::remove_if(outputs_.begin(), outputs_.end(), [](auto& entry) {
+        return FAILED(entry.device->start());
+    }), outputs_.end());
+    publish_outputs_locked();
+    if (outputs_.empty()) {
+        stop_locked();
+        return WAVESYNC_ERROR_AUDIO_CLIENT;
     }
 
     capture_default_id_ = default_id;
@@ -298,11 +332,11 @@ WaveSyncResult Engine::start() {
 WaveSyncResult Engine::stop() {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (!running_.load(std::memory_order_acquire)) {
-        selected_devices_.clear();
-        return WAVESYNC_OK;
-    }
+    stop_locked();
+    return WAVESYNC_OK;
+}
 
+void Engine::stop_locked() {
     // Drop capture first so fan-out cannot touch devices being stopped.
     if (capture_) {
         capture_->stop();
@@ -322,7 +356,6 @@ WaveSyncResult Engine::stop() {
     selected_devices_.clear();
     capture_default_id_.clear();
     running_.store(false, std::memory_order_release);
-    return WAVESYNC_OK;
 }
 
 WaveSyncResult Engine::get_devices(WaveSyncDeviceInfo* devices, int32_t capacity, int32_t* out_count) {

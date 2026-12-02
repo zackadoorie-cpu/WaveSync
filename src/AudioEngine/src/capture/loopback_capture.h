@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <vector>
+#include <string>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -37,7 +38,7 @@ public:
     /**
      * Initialize loopback capture on the default render endpoint.
      */
-    HRESULT initialize(AudioDataCallback callback);
+    HRESULT initialize(AudioDataCallback callback, const std::wstring& source_id);
 
     /**
      * Start the capture thread.

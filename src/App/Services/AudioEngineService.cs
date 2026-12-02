@@ -47,6 +47,12 @@ public class AudioEngineService : IAudioEngineService
         }
     }
 
+    public void SetManagedSource(string? id)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetManagedSource(_engine, id ?? string.Empty), "Failed to configure source");
+    }
+
     public void Start()
     {
         EnsureNotDisposed();

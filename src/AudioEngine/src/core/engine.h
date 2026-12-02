@@ -34,6 +34,7 @@ public:
 
     WaveSyncResult initialize();
     WaveSyncResult start();
+    WaveSyncResult set_managed_source(const char* id);
     WaveSyncResult stop();
 
     WaveSyncResult get_devices(WaveSyncDeviceInfo* devices, int32_t capacity, int32_t* out_count);
@@ -78,6 +79,7 @@ private:
 
     void on_device_event(DeviceEventType type, const std::wstring& device_id);
     void publish_outputs_locked();
+    void stop_locked();
     void fanout_audio(const float* data, uint32_t frames);
     WaveSyncResult activate_output_locked(const SelectedDevice& sel, uint32_t channels, uint32_t rate);
     void resync_outputs_for_routing_locked();
@@ -92,6 +94,7 @@ private:
     DeviceManager device_manager_;
     std::unique_ptr<LoopbackCapture> capture_;
     std::wstring capture_default_id_;
+    std::wstring managed_source_id_;
 
     std::vector<OutputEntry> outputs_;
     std::atomic<std::shared_ptr<OutputDeviceList>> published_outputs_;

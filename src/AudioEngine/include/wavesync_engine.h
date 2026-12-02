@@ -100,6 +100,8 @@ WAVESYNC_API void wavesync_engine_destroy(WaveSyncEngine engine);
  * Start audio capture and playback on all added output devices.
  */
 WAVESYNC_API WaveSyncResult wavesync_engine_start(WaveSyncEngine engine);
+/* Empty id restores ordinary default-following mode. Call only while stopped. */
+WAVESYNC_API WaveSyncResult wavesync_set_managed_source(WaveSyncEngine engine, const char* id);
 
 /**
  * Stop audio capture and playback.

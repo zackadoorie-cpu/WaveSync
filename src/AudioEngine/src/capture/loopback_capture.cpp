@@ -15,7 +15,8 @@ LoopbackCapture::~LoopbackCapture() {
     stop();
 }
 
-HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
+HRESULT LoopbackCapture::initialize(AudioDataCallback callback, const std::wstring& source_id) {
+    if (source_id.empty()) return E_INVALIDARG;
     callback_ = std::move(callback);
 
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -33,7 +34,7 @@ HRESULT LoopbackCapture::initialize(AudioDataCallback callback) {
     );
     if (FAILED(hr)) return hr;
 
-    hr = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device_);
+    hr = enumerator->GetDevice(source_id.c_str(), &device_);
     enumerator->Release();
     if (FAILED(hr) || !device_) return hr;
 
