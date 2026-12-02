@@ -1,0 +1,9 @@
+# SmartEQ foundation (issue #3)
+
+This branch adds a standalone, allocation-free-in-processing speaker filter and deterministic tests. It does not modify live routing, expose settings, or claim to improve audio yet.
+
+- Optional second-order high-pass filter for small secondary speakers.
+- Optional hard safety clamp to digital full scale (not a calibrated hardware protection system).
+- Exact bypass, independent channel history, reset, block continuity, and sample rate tests.
+- Next: connect to per-output render thread with safe parameter changes and gain staging; add per-device settings and controls, profile persistence, A/B bypass and hardware testing.
+- Windows direct playback is excluded until managed routing (#9). Test 100–150 Hz on Logitech and 150–250 Hz on monitors only as starting points, not measured device specifications.
