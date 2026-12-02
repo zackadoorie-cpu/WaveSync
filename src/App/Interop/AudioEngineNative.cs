@@ -221,6 +221,29 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_get_device_delay", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int GetDelay(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string deviceId, out uint delayMs);
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct MicInfo
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 512)] public string Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 512)] public string Name;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MicReport
+    {
+        public uint SampleRate, Channels;
+        public ulong Frames;
+        public double Rms, Peak;
+        public ulong Clipped;
+        public uint Invalid, TimestampErrors, Discontinuities;
+    }
+
+    [DllImport(DllName, EntryPoint = "wavesync_list_microphones", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int ListMicrophones([In, Out] MicInfo[] items, int capacity, out int count);
+
+    [DllImport(DllName, EntryPoint = "wavesync_check_microphone", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+    internal static extern int CheckMicrophone([MarshalAs(UnmanagedType.LPWStr)] string id, out MicReport report);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]

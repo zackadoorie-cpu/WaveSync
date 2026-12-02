@@ -15,3 +15,6 @@ Explicit opt-in microphone selection and permission; no capture or test sound at
 
 ## Test coverage
 Known lags and polarity, noise, silence, clipping, ambiguity, weak reflection, repeatability, invalid bounds, direct-output limits and 500 ms delay cap. No hardware measurement claims from synthetic tests.
+
+## Preview 9 — microphone readiness
+Enumerate active recording endpoints without opening a stream. Explicitly select a physical microphone and start a two-second WASAPI shared capture (three-second collection deadline). Float32/PCM16 accepted; compute RMS, peak, clipped/invalid samples and packet timestamp/discontinuity counters only. No sample file, network, playback, or delay changes. Timestamp monotonicity is a preliminary diagnostic, not proof of common-clock accuracy. Separate acoustic probe rendering and timebase validation remain required. Virtual endpoints may have arbitrary names; select the physical mic manually.

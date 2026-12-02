@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.8 — hardware test
+# WaveSync Enhanced 1.2.0-preview.9 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -34,3 +34,6 @@ Driverless mode remains. Stop WaveSync, separately obtain VB-CABLE from https://
 
 ## Preview 8 — guided routing setup
 Open Speaker routing setup. If streaming, confirm stop. Wizard reports the active Windows default and standard VB-CABLE detection; opens vendor, Windows Sound, and recording devices with separate explicit buttons. It refreshes when activated or requested. No automatic installation, system default change, or playback start. Test absent/disabled cable, cable installed but not default, managed default, return to Lenovo, cancel and reopen, profile persistence, and low-volume playback. Source detection by friendly name cannot identify renamed endpoints or guarantee monitoring is disabled.
+
+## Preview 9
+Click AutoSync mic check, stop playback if prompted, select a physical microphone and speak normally during the two-second check. Test silence, unplugged mic, microphone permission denied, and known working mic. Verify the microphone indicator goes off afterward. No delay changes or test tones yet; no audio data is saved. Real hardware validation still needed.

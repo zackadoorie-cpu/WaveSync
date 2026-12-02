@@ -25,6 +25,7 @@ extern "C" {
 #endif
 
 #include <stdint.h>
+#include <stddef.h>
 
 /* ============================================================
  * Error Codes
@@ -188,6 +189,18 @@ WAVESYNC_API WaveSyncResult wavesync_get_device_delay(
     const char* device_id,
     uint32_t* out_delay_ms
 );
+
+/* Calibration microphone readiness; no audio samples leave the native check. */
+typedef struct WaveSyncMicInfo { uint16_t id[512]; uint16_t name[512]; } WaveSyncMicInfo;
+typedef struct WaveSyncMicReport {
+    uint32_t sample_rate, channels;
+    uint64_t frames;
+    double rms, peak;
+    uint64_t clipped;
+    uint32_t invalid, timestamp_errors, discontinuities;
+} WaveSyncMicReport;
+WAVESYNC_API WaveSyncResult wavesync_list_microphones(WaveSyncMicInfo* items, int32_t capacity, int32_t* count);
+WAVESYNC_API WaveSyncResult wavesync_check_microphone(const wchar_t* id, WaveSyncMicReport* report);
 
 /* ============================================================
  * Status & Diagnostics
