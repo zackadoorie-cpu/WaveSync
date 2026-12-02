@@ -29,6 +29,7 @@ public partial class App : System.Windows.Application
             var window=new MainWindow();
             MainWindow=window;
             if(!minimized)window.Show();
+            if(startup)window.RestoreStartupProfile();
         }
         catch(Exception ex)
         {

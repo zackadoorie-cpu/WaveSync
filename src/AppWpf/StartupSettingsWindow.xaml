@@ -7,7 +7,10 @@
   <TextBlock Text="Windows startup" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,14"/>
   <CheckBox Name="StartBox" Content="Start WaveSync when I sign in to Windows" Foreground="{StaticResource TextBrush}" Margin="0,0,0,10" Click="OnStartChanged"/>
   <CheckBox Name="MinimizedBox" Content="Launch minimized to the system tray" Foreground="{StaticResource TextBrush}" Margin="18,0,0,14"/>
-  <TextBlock Text="WaveSync launches idle. Audio playback and Windows default routing are not changed automatically. No administrator access is required." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+  <CheckBox Name="LoadProfileBox" Content="Load a saved profile at Windows sign-in" Foreground="{StaticResource TextBrush}" Margin="0,0,0,6" Click="OnStartChanged"/>
+  <ComboBox Name="StartupProfileBox" Margin="18,0,0,10" AutomationProperties.Name="Startup profile" SelectionChanged="OnProfileChanged"/>
+  <CheckBox Name="AutoPlayBox" Content="Also start multi-output automatically (direct mode)" Foreground="{StaticResource TextBrush}" Margin="18,0,0,10"/>
+  <TextBlock Text="Automatic streaming needs the same default speaker, an unchanged authorized profile and all selected speakers connected. Managed VB-CABLE mode loads the profile but requires manual Start. No automatic routing or Windows volume changes." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
   <TextBlock Name="RegistrationText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
   <TextBlock Text="Windows Settings → Apps → Startup can independently disable registered apps. This setting does not override that choice." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,18"/>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
