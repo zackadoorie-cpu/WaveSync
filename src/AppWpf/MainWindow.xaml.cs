@@ -125,7 +125,7 @@ public partial class MainWindow : Window
         foreach (var d in Devices.Where(d => !d.IsVirtualCable))
         {
             _deviceMemory.TryGetValue(d.Id, out var prior);
-            var visible = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode, d.Leveling);
+            var visible = d.Snapshot();
             _deviceMemory[d.Id] = ProfileSelection.Remember(visible, prior, d.IsDefault, d.RequestedSelected);
         }
     }
@@ -285,6 +285,7 @@ public partial class MainWindow : Window
 
             if (remember) RememberDevices();
 
+            foreach (var old in Devices) old.PropertyChanged -= OnDeviceDspChanged;
             Devices.Clear();
             foreach (var dev in list)
             {
@@ -301,7 +302,7 @@ public partial class MainWindow : Window
                     catch { canVolume = false; vol = 0; }
                 }
 
-                Devices.Add(new DeviceItem
+                var item = new DeviceItem
                 {
                     Id = dev.Id,
                     Name = dev.Name,
@@ -311,16 +312,11 @@ public partial class MainWindow : Window
                     IsSelected = isSelected,
                     DirectRequestedSelection = requested,
                     VolumePercent = vol,
-                    DelayMs = delay,
-                    HighPassHz = known ? prev!.HighPassHz : 0,
-                    Protect = known && prev!.Protect,
-                    BassDb = known ? prev!.BassDb : 0,
-                    MidDb = known ? prev!.MidDb : 0,
-                    TrebleDb = known ? prev!.TrebleDb : 0,
-                    EqEnabled = known && prev!.EqEnabled,
-                    DynamicsMode = known ? prev!.DynamicsMode : 0,
-                    Leveling = known && prev!.Leveling
-                });
+                    DelayMs = delay
+                };
+                item.RestoreEnhancements(prev);
+                item.PropertyChanged += OnDeviceDspChanged;
+                Devices.Add(item);
             }
 
             if (!_service.IsRunning)
@@ -577,48 +573,29 @@ public partial class MainWindow : Window
     private void ApplyEq(DeviceItem item) =>
         _service.SetEq(item.Id, item.BassDb, item.MidDb, item.TrebleDb, item.EqEnabled);
 
-    private void OnEqToggle(object sender, RoutedEventArgs e)
+    // The model, not a focus-dependent UI event, is authoritative.
+    // Restoring a profile attaches the listener only after initialization.
+    private void OnDeviceDspChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.CheckBox cb || cb.DataContext is not DeviceItem item || !item.IsSecondary) return;
-        item.EqEnabled = cb.IsChecked == true;
-        TryLiveEq(item);
-    }
-
-    private void OnEqBandChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_loadingDevices || sender is not System.Windows.Controls.Slider slider || slider.DataContext is not DeviceItem item || !slider.IsLoaded || (!slider.IsMouseCaptureWithin && !slider.IsKeyboardFocusWithin)) return;
-        var value = (int)Math.Round(e.NewValue);
-        switch (slider.Tag as string)
+        if (_loadingDevices || _isExiting || !_service.IsRunning ||
+            sender is not DeviceItem item || !item.IsSelected || !item.IsSecondary) return;
+        try
         {
-            case "Bass": item.BassDb = value; break;
-            case "Mid": item.MidDb = value; break;
-            case "Treble": item.TrebleDb = value; break;
+            switch (e.PropertyName)
+            {
+                case nameof(DeviceItem.EqEnabled):
+                case nameof(DeviceItem.BassDb):
+                case nameof(DeviceItem.MidDb):
+                case nameof(DeviceItem.TrebleDb):
+                    ApplyEq(item);
+                    break;
+                case nameof(DeviceItem.HighPassHz):
+                case nameof(DeviceItem.Protect):
+                    _service.SetFilter(item.Id,(uint)item.HighPassHz,item.Protect);
+                    break;
+            }
         }
-        TryLiveEq(item);
-    }
-
-    private void TryLiveEq(DeviceItem item)
-    {
-        if (_loadingDevices || _isExiting || !_service.IsRunning || !item.IsSelected || !item.IsSecondary) return;
-        try { ApplyEq(item); }
-        catch (Exception ex) { StatusText.Text = $"EQ unavailable: {ex.Message}"; }
-    }
-
-    private void OnFilterChanged(object sender, RoutedEventArgs e)
-    {
-        if (_loadingDevices || _isExiting || !_service.IsRunning || sender is not FrameworkElement fe ||
-            fe.DataContext is not DeviceItem item || !item.IsSelected || !item.IsSecondary) return;
-        try { _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect); }
-        catch (Exception ex) { StatusText.Text = $"Filter unavailable: {ex.Message}"; }
-    }
-
-    private void OnHighPassChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.Slider slider ||
-            slider.DataContext is not DeviceItem item || !item.IsSecondary || !slider.IsLoaded ||
-            (!slider.IsKeyboardFocusWithin && !slider.IsMouseCaptureWithin)) return;
-        item.HighPassHz = (int)Math.Round(e.NewValue);
-        OnFilterChanged(sender, e);
+        catch (Exception ex) { StatusText.Text = $"Audio enhancement unavailable: {ex.Message}"; }
     }
 
     private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -756,103 +733,4 @@ public partial class MainWindow : Window
         _trayManager.Dispose();
         base.OnClosed(e);
     }
-}
-
-public class DeviceItem : INotifyPropertyChanged
-{
-    private bool _isSelected;
-    private double _volumePercent = 100;
-    private double _delayMs;
-    private int _highPassHz;
-    private bool _protect;
-    private int _bassDb, _midDb, _trebleDb;
-    private bool _eqEnabled;
-    private int _dynamicsMode;
-    private bool _leveling;
-    public bool Leveling { get => _leveling; set { if (_leveling == value) return; _leveling = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Leveling))); } }
-    public int DynamicsMode { get => _dynamicsMode; set { value = Math.Clamp(value, 0, 2); if (_dynamicsMode == value) return; _dynamicsMode = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DynamicsMode))); } }
-    public int BassDb { get => _bassDb; set => SetBand(ref _bassDb, value, nameof(BassDb)); }
-    public int MidDb { get => _midDb; set => SetBand(ref _midDb, value, nameof(MidDb)); }
-    public int TrebleDb { get => _trebleDb; set => SetBand(ref _trebleDb, value, nameof(TrebleDb)); }
-    private void SetBand(ref int field, int value, string name) { value = Math.Clamp(value, -6, 6); if (field == value) return; field = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)); }
-    public bool EqEnabled { get => _eqEnabled; set { if (_eqEnabled == value) return; _eqEnabled = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EqEnabled))); } }
-    public int HighPassHz
-    {
-        get => _highPassHz;
-        set { if (_highPassHz == value) return; _highPassHz = Math.Clamp(value, 0, 500); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HighPassHz))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HighPassDisplay))); }
-    }
-    public string HighPassDisplay => IsDefault ? "—" : HighPassHz == 0 ? "Off" : $"{HighPassHz} Hz";
-    public bool Protect
-    {
-        get => _protect;
-        set { if (_protect == value) return; _protect = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Protect))); }
-    }
-
-    public required string Id { get; set; }
-    public required string Name { get; set; }
-    public bool IsDefault { get; set; }
-
-    public bool IsVirtualCable { get; set; }
-    public bool DirectRequestedSelection { get; set; }
-    public bool RequestedSelected => !IsVirtualCable && (IsDefault ? DirectRequestedSelection : IsSelected);
-    public bool IsSecondary => !IsDefault && !IsVirtualCable;
-    public bool CanAdjustVolume { get; set; } = true;
-    public string VolumeHint => IsDefault ? "Windows master volume (all apps on this endpoint)." : "WaveSync output gain.";
-    public string DelayLabel => IsDefault ? "Direct" : "Delay";
-    public string DelayDisplay => IsDefault ? "—" : $"{DelayMs:0}";
-
-    public string RoleLabel => IsVirtualCable ? (IsDefault ? "Virtual source · no speaker output" : "Virtual source · select in Windows") : IsDefault ? (!DirectRequestedSelection ? "Windows direct · excluded by profile" : CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
-
-    public string BadgeText => IsVirtualCable ? "Source" : IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
-
-    public Brush BadgeBackground => IsDefault
-        ? new SolidColorBrush(Color.FromArgb(40, 0x3E, 0x92, 0xE6))
-        : new SolidColorBrush(Color.FromArgb(40, 0x78, 0x35, 0xF3));
-
-    public Brush BadgeForeground => IsDefault
-        ? new SolidColorBrush(Color.FromRgb(0x3E, 0x92, 0xE6))
-        : new SolidColorBrush(Color.FromRgb(0x9B, 0x6C, 0xFF));
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set
-        {
-            if (_isSelected != value)
-            {
-                _isSelected = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeText)));
-            }
-        }
-    }
-
-    public double VolumePercent
-    {
-        get => _volumePercent;
-        set
-        {
-            if (Math.Abs(_volumePercent - value) > 0.01)
-            {
-                _volumePercent = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VolumePercent)));
-            }
-        }
-    }
-
-    public double DelayMs
-    {
-        get => _delayMs;
-        set
-        {
-            if (Math.Abs(_delayMs - value) > 0.1)
-            {
-                _delayMs = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DelayMs)));
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DelayDisplay)));
-            }
-        }
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 }
