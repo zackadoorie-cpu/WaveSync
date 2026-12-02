@@ -88,7 +88,7 @@ public partial class RoutingWizard : Window
         string detail=managed
             ? "Confirm CABLE Output listening and other monitoring routes are disabled. Windows may be silent until you start WaveSync. Lower physical speaker levels before starting."
             : "WaveSync will remain stopped; Windows will play directly through the selected device.";
-        if(System.Windows.MessageBox.Show($"Change all Windows playback defaults (including communications) from {current.Name} to {target.Name}?\\n\\n{detail}\\n\\nNo recording defaults or saved profiles will change.","Speaker routing",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(System.Windows.MessageBox.Show($"Change all Windows playback defaults (including communications) from {current.Name} to {target.Name}?\n\n{detail}\n\nNo recording defaults or saved profiles will change.","Speaker routing",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         try
         {
             WindowsPlaybackPolicy.Switch(current.Id,target.Id);
