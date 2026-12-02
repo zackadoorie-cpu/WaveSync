@@ -160,6 +160,17 @@ public class AudioEngineService : IAudioEngineService
         return delayMs;
     }
 
+    internal void ConfigureDrift(bool enabled)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.ConfigureDrift(_engine,enabled?1:0),"Failed to configure experimental drift control");
+    }
+    internal bool SetOutputRatePpm(string id,AudioEngineNative.NativeOutputHealth h,int ppm)
+    {
+        EnsureNotDisposed();
+        return AudioEngineNative.SetOutputRatePpm(_engine,id,h.Generation,h.DelayMs,h.Underruns,h.Overruns,ppm)==0;
+    }
+
     internal AudioEngineNative.NativeOutputHealth? GetOutputHealth(string id)
     {
         EnsureNotDisposed();

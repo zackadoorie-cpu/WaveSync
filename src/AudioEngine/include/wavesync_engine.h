@@ -223,6 +223,10 @@ typedef struct WaveSyncOutputHealth {
     uint64_t generation, underruns, overruns;
 } WaveSyncOutputHealth;
 WAVESYNC_API WaveSyncResult wavesync_get_output_health(WaveSyncEngine engine,const char* device_id,WaveSyncOutputHealth* out_health);
+/* Experimental session-only rate adjustment; configure while stopped.
+ * Apply only on a non-real-time control thread. PPM range +/-250. */
+WAVESYNC_API WaveSyncResult wavesync_configure_drift(WaveSyncEngine engine,int32_t enabled);
+WAVESYNC_API WaveSyncResult wavesync_set_output_rate_ppm(WaveSyncEngine engine,const char* id,uint64_t generation,uint32_t delay_ms,uint64_t underruns,uint64_t overruns,int32_t ppm);
 
 /**
  * Get current engine status.

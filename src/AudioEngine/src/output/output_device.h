@@ -41,7 +41,7 @@ public:
     /**
      * Initialize WASAPI render output for the given device.
      */
-    HRESULT initialize(IMMDevice* device, const std::wstring& device_id, uint32_t capture_channels, uint32_t capture_sample_rate);
+    HRESULT initialize(IMMDevice* device, const std::wstring& device_id, uint32_t capture_channels, uint32_t capture_sample_rate, bool request_rate_adjust=false);
 
     /**
      * Start the render thread.
@@ -71,6 +71,7 @@ public:
     void set_delay_ms(uint32_t delay_ms);
     uint32_t get_delay_ms() const { return delay_ms_.load(std::memory_order_relaxed); }
 
+    HRESULT set_rate_ppm(int32_t ppm); // control thread only, lifecycle lock held
     uint64_t underruns() const { return underruns_.load(std::memory_order_relaxed); }
     uint64_t overruns() const;
     uint32_t queued_frames() const { return buffer_ ? buffer_->available_read() : 0; }
@@ -104,6 +105,7 @@ private:
     uint32_t channels_ = 2;
     uint32_t buffer_frames_ = 0;
     bool is_float_ = true;
+    bool rate_adjust_enabled_ = false;
     WORD bits_per_sample_ = 32;
 
     std::atomic<uint64_t> underruns_{0};

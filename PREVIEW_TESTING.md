@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.23 — hardware test
+# WaveSync Enhanced 1.2.0-preview.24 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -79,3 +79,6 @@ Startup settings lets the current user explicitly register/remove one HKCU Run e
 
 ## Preview 23 — startup profiles
 Optional named saved profile loads only on a registered Windows startup invocation, not manual launches or update handoff. Auto-play is separate explicit authorization, direct mode only, with same default, exact profile fingerprint and all selected active endpoints. No automatic route or system volume change; managed routing always loads idle and requires manual confirmation. No retry loop if devices are not ready. Changed/deleted profile or missing speaker blocks unattended playback; tray notification explains. Changing settings clears old autoplay authorization before updating registration and persisting new preference; partial save failure is reported. Test sign-in with visible/tray-only, load only, direct autoplay, missing Bluetooth, changed profile/default, managed mode and disabling startup. CI verifies preference and policy, not actual Windows sign-in/audio.
+
+## Preview 24 — experimental queue stabilization
+Optional session-only checkbox, off by default and reset at stop. Requests shared WASAPI RATEADJUST at stream creation; if rejected, retries original initialization. The non-real-time UI telemetry loop learns a nominal 10-second queue baseline then issues bounded +/-250 ppm proportional corrections with 25 ppm steps and 5 ms deadband every approximately five seconds. Faults, delay changes, gaps or generation changes reset observation. Unsupported endpoints stay nominal; failure to restore an applied correction stops playback. No profile or startup autoplay integration, no microphone, no Windows defaults or master volume changes. Direct Windows endpoint untouched. Test wired/Bluetooth sustained playback, stop/restart, delay change, hotplug and unsupported format fallback; compare with checkbox off. Queue stabilization is not acoustic sync or proof of hardware clock accuracy. CI tests synthetic controller behavior, not physical output.

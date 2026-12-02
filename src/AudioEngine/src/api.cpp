@@ -207,6 +207,15 @@ WAVESYNC_API WaveSyncResult wavesync_get_device_delay(
  * Status & Diagnostics
  * ============================================================ */
 
+WAVESYNC_API WaveSyncResult wavesync_configure_drift(WaveSyncEngine engine,int32_t enabled) {
+    if(!engine||(enabled!=0&&enabled!=1))return WAVESYNC_ERROR_INVALID_ARG;
+    try{return static_cast<Engine*>(engine)->configure_drift(enabled!=0);}catch(...){return WAVESYNC_ERROR_UNKNOWN;}
+}
+WAVESYNC_API WaveSyncResult wavesync_set_output_rate_ppm(WaveSyncEngine engine,const char* id,uint64_t generation,uint32_t delay,uint64_t underruns,uint64_t overruns,int32_t ppm) {
+    if(!engine)return WAVESYNC_ERROR_INVALID_ARG;
+    try{return static_cast<Engine*>(engine)->set_output_rate_ppm(id,generation,delay,underruns,overruns,ppm);}catch(...){return WAVESYNC_ERROR_UNKNOWN;}
+}
+
 WAVESYNC_API WaveSyncResult wavesync_get_output_health(WaveSyncEngine engine,const char* id,WaveSyncOutputHealth* health) {
     if (!engine) return WAVESYNC_ERROR_INVALID_ARG;
     try { return static_cast<Engine*>(engine)->get_output_health(id,health); }
