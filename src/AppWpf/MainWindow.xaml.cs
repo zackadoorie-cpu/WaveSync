@@ -92,6 +92,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"WaveSync Enhanced — {ReleaseUpdater.CurrentVersion}";
+        VersionText.Text = $"One Sound. Every Speaker. · {ReleaseUpdater.CurrentVersion}";
+        VersionText.ToolTip = Environment.ProcessPath ?? "Executable path unavailable";
 
         DevicesList.ItemsSource = Devices;
         _service = new AudioEngineService();
@@ -571,7 +574,7 @@ public partial class MainWindow : Window
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
     {
-        if (_checkingUpdate || _isExiting || _routingSetupOpen || _microphoneCheckOpen) return;
+        if (_checkingUpdate || _isExiting || _routingSetupOpen || _microphoneCheckOpen || _profileSwitchOpen) return;
         _checkingUpdate = true;
         UpdateBtn.IsEnabled = false;
         try
@@ -611,7 +614,19 @@ public partial class MainWindow : Window
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(exe)!) { UseShellExecute = true });
             }
         }
-        catch (Exception ex) { if (!_isExiting) StatusText.Text = $"Update failed: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            if (!_isExiting)
+            {
+                var explanation=ReleaseUpdater.Explain(ex);
+                StatusText.Text=explanation;
+                if(MessageBox.Show(this,$"{explanation}\n\nDetails: {ex.Message}\n\nCurrent version: {ReleaseUpdater.CurrentVersion}\n\nOpen the official GitHub Releases page in your browser? Your existing installation and profiles have not been overwritten.","Update unavailable",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes)
+                {
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true}); }
+                    catch(Exception browserError){MessageBox.Show(this,$"Could not open the browser: {browserError.Message}\n{ReleaseUpdater.ReleasesPage}","GitHub releases",MessageBoxButton.OK,MessageBoxImage.Information);}
+                }
+            }
+        }
         finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
     }
 

@@ -182,7 +182,7 @@
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="WaveSync Enhanced" FontSize="22" FontWeight="SemiBold"
                                Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock Text="One Sound. Every Speaker." FontSize="12"
+                    <TextBlock Name="VersionText" Text="One Sound. Every Speaker." FontSize="12"
                                Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
                 </StackPanel>
             </StackPanel>
@@ -196,13 +196,13 @@
         <!-- Status -->
         <Border Grid.Row="1" Background="#12162A" BorderBrush="#2A3150" BorderThickness="1"
                 CornerRadius="10" Padding="14,11" Margin="0,0,0,16">
-            <StackPanel Orientation="Horizontal">
-                <Ellipse Name="StatusDot" Width="8" Height="8"
+            <DockPanel LastChildFill="True">
+                <Ellipse DockPanel.Dock="Left" Name="StatusDot" Width="8" Height="8"
                          Fill="#3E92E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
                 <TextBlock Name="StatusText" Text="Select devices, then start."
                            FontSize="12" Foreground="{StaticResource MutedBrush}"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
         </Border>
 
         <!-- Profiles and device list -->
