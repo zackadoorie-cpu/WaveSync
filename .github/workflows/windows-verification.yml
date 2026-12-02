@@ -10,11 +10,57 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
+      - name: Read package version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content src/AppWpf/WaveSync.Wpf.csproj
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+-preview\.\d+
+        run: dotnet run --project tests/ProfileVerification/ProfileVerification.csproj --configuration Release
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - name: Build native audio engine and test ring buffer
+        shell: msys2 {0}
+        run: |
+          cmake -S src/AudioEngine -B src/AudioEngine/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build src/AudioEngine/build
+          ctest --test-dir src/AudioEngine/build --output-on-failure
+      - name: Build shipped WPF app
+        run: dotnet build src/AppWpf/WaveSync.Wpf.csproj --configuration Release
+      - name: Publish isolated portable preview
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "WaveSyncEnhanced-preview"
+          dotnet publish src/AppWpf/WaveSync.Wpf.csproj -c Release -r win-x64 --self-contained true -o $out
+          if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          Copy-Item src/AudioEngine/build/bin/WaveSyncEngine.dll $out -Force
+          Copy-Item src/AppWpf/app.ico $out
+          Copy-Item LICENSE $out
+          Copy-Item PREVIEW_TESTING.md $out
+          if (!(Test-Path (Join-Path $out "WaveSyncEnhanced.exe"))) { throw "Missing executable" }
+          Get-FileHash (Join-Path $out "WaveSyncEnhanced.exe"), (Join-Path $out "WaveSyncEngine.dll") -Algorithm SHA256 | Format-List | Out-File (Join-Path $out "SHA256.txt")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WaveSyncEnhanced-${{ steps.version.outputs.version }}-win-x64
+          path: ${{ runner.temp }}/WaveSyncEnhanced-preview/
+          if-no-files-found: error
+          retention-days: 30
+) { throw "Invalid preview version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Profile persistence tests
         run: dotnet run --project tests/ProfileVerification/ProfileVerification.csproj --configuration Release
       - uses: msys2/setup-msys2@v2
@@ -51,3 +97,31 @@ jobs:
           path: ${{ runner.temp }}/WaveSyncEnhanced-preview/
           if-no-files-found: error
           retention-days: 30
+  publish_preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'zackadoorie-cpu/WaveSync'
+    needs: windows
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: wavesync-preview-publish
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_VERSION: ${{ needs.windows.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WaveSyncEnhanced-${{ needs.windows.outputs.version }}-win-x64
+          path: package
+      - name: Publish tested preview once
+        shell: pwsh
+        run: |
+          $tag = "v$env:RELEASE_VERSION"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Version already published; not replacing assets."; exit 0 }
+          $zip = "WaveSyncEnhanced-$env:RELEASE_VERSION-win-x64.zip"
+          Compress-Archive -Path package/* -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content "$zip.sha256" -Encoding ascii
+          gh release create $tag $zip "$zip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "WaveSync Enhanced $env:RELEASE_VERSION" --notes "Unsigned portable preview. Windows build and automated tests passed. Physical audio testing required. Extract all files; exit previous version before launching. SHA-256 package checksum included."
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     private bool _loadingDevices;
     private bool _profileLoaded;
     private bool _initialEnumeration = true;
+    private bool _syncingVolume;
+    private bool _checkingUpdate;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
 
@@ -215,13 +217,20 @@ public partial class MainWindow : Window
                 bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
                 bool isSelected = dev.IsDefault || (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2));
                 double vol = known ? prev!.Volume : 100;
-                double delay = known ? prev!.Delay : 0;
+                double delay = dev.IsDefault ? 0 : (known ? prev!.Delay : 0);
+                bool canVolume = true;
+                if (dev.IsDefault)
+                {
+                    try { vol = WindowsEndpointVolume.Read(dev.Id); }
+                    catch { canVolume = false; vol = 0; }
+                }
 
                 Devices.Add(new DeviceItem
                 {
                     Id = dev.Id,
                     Name = dev.Name,
                     IsDefault = dev.IsDefault,
+                    CanAdjustVolume = canVolume,
                     IsSelected = isSelected,
                     VolumePercent = vol,
                     DelayMs = delay
@@ -268,10 +277,68 @@ public partial class MainWindow : Window
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (_loadingDevices || _syncingVolume || _isExiting || sender is not System.Windows.Controls.Slider slider || slider.DataContext is not DeviceItem item) return;
+        try
         {
-            if (item.IsSelected && item.IsSecondary) _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
+            if (item.IsDefault && item.CanAdjustVolume)
+            {
+                // Ignore initial binding and layout changes, which are not user gestures.
+                if (!slider.IsLoaded || (!slider.IsKeyboardFocusWithin && !slider.IsMouseCaptureWithin)) return;
+                _syncingVolume = true;
+                item.VolumePercent = WindowsEndpointVolume.Write(item.Id, e.NewValue);
+            }
+            else if (_service.IsRunning && item.IsSelected && item.IsSecondary)
+                _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
         }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Volume unavailable: {ex.Message}";
+            if (item.IsDefault)
+            {
+                _syncingVolume = true;
+                try { item.VolumePercent = WindowsEndpointVolume.Read(item.Id); } catch { }
+            }
+        }
+        finally { _syncingVolume = false; }
+    }
+
+    private async void OnCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        if (_checkingUpdate || _isExiting) return;
+        _checkingUpdate = true;
+        UpdateBtn.IsEnabled = false;
+        try
+        {
+            StatusText.Text = "Checking GitHub releases…";
+            var release = await ReleaseUpdater.CheckAsync();
+            if (_isExiting) return;
+            if (release == null)
+            {
+                StatusText.Text = $"No newer published package (current {ReleaseUpdater.CurrentVersion}).";
+                return;
+            }
+            if (MessageBox.Show($"WaveSync Enhanced {release.Version} is available. Download and verify it in a separate folder? Your current version and profiles will be kept.", "Update available", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                StatusText.Text = "Update declined.";
+                return;
+            }
+            StatusText.Text = $"Downloading {release.Version}…";
+            var exe = await ReleaseUpdater.DownloadAsync(release);
+            if (_isExiting) return;
+            StatusText.Text = $"Verified update: {release.Version}";
+            if (MessageBox.Show("Update downloaded and checksum verified. Stop multi-output and launch the new version now? Choose No to open its folder instead.", "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                if (_service.IsRunning) { _service.Stop(); SetIdleUi("Stopped for update."); }
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! });
+                ExitApplication();
+            }
+            else
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(exe)!) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex) { if (!_isExiting) StatusText.Text = $"Update failed: {ex.Message}"; }
+        finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
     }
 
     private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -379,10 +446,14 @@ public class DeviceItem : INotifyPropertyChanged
     public bool IsDefault { get; set; }
 
     public bool IsSecondary => !IsDefault;
+    public bool CanAdjustVolume { get; set; } = true;
+    public string VolumeHint => IsDefault ? "Windows master volume (all apps on this endpoint)." : "WaveSync output gain.";
+    public string DelayLabel => IsDefault ? "Direct" : "Delay";
+    public string DelayDisplay => IsDefault ? "—" : $"{DelayMs:0}";
 
-    public string RoleLabel => IsDefault ? "Windows direct playback" : "Secondary output";
+    public string RoleLabel => IsDefault ? (CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
 
-    public string BadgeText => IsDefault ? "Default" : "Synced";
+    public string BadgeText => IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
 
     public Brush BadgeBackground => IsDefault
         ? new SolidColorBrush(Color.FromArgb(40, 0x3E, 0x92, 0xE6))
@@ -401,6 +472,7 @@ public class DeviceItem : INotifyPropertyChanged
             {
                 _isSelected = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeText)));
             }
         }
     }
@@ -427,6 +499,7 @@ public class DeviceItem : INotifyPropertyChanged
             {
                 _delayMs = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DelayMs)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DelayDisplay)));
             }
         }
     }
