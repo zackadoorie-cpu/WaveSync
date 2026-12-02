@@ -87,3 +87,7 @@ add_test(NAME DynamicsTests COMMAND WaveSyncDynamicsTests)
 add_executable(WaveSyncLoudnessTests tests/loudness_tests.cpp)
 target_include_directories(WaveSyncLoudnessTests PRIVATE src)
 add_test(NAME LoudnessTests COMMAND WaveSyncLoudnessTests)
+
+add_executable(WaveSyncRoutingTests tests/routing_tests.cpp)
+target_include_directories(WaveSyncRoutingTests PRIVATE src)
+add_test(NAME RoutingTests COMMAND WaveSyncRoutingTests)

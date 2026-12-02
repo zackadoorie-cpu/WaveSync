@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private bool _initialEnumeration = true;
     private bool _syncingVolume;
     private bool _checkingUpdate;
+    private string? _managedSessionSource;
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
 
@@ -215,7 +216,8 @@ public partial class MainWindow : Window
             foreach (var dev in list)
             {
                 bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
-                bool isSelected = dev.IsDefault || (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2));
+                bool virtualCable = IsCableInput(dev.Name);
+                bool isSelected = dev.IsDefault || (!virtualCable && (known ? prev!.Selected : (!_profileLoaded && _initialEnumeration && Devices.Count < 2)));
                 double vol = known ? prev!.Volume : 100;
                 double delay = dev.IsDefault ? 0 : (known ? prev!.Delay : 0);
                 bool canVolume = true;
@@ -230,7 +232,8 @@ public partial class MainWindow : Window
                     Id = dev.Id,
                     Name = dev.Name,
                     IsDefault = dev.IsDefault,
-                    CanAdjustVolume = canVolume,
+                    IsVirtualCable = virtualCable,
+                    CanAdjustVolume = canVolume && !virtualCable,
                     IsSelected = isSelected,
                     VolumePercent = vol,
                     DelayMs = delay,
@@ -252,6 +255,8 @@ public partial class MainWindow : Window
                     : $"{Devices.Count} devices — select and start.";
                 StatusText.Foreground = MutedTextBrush;
             }
+            var source = Devices.FirstOrDefault(d => d.IsDefault);
+            RoutingText.Text = source?.IsVirtualCable == true ? "Managed source detected · select physical speakers below" : "Direct mode · default speaker bypasses DSP";
             _initialEnumeration = false;
             return true;
         }
@@ -262,6 +267,30 @@ public partial class MainWindow : Window
             return false;
         }
         finally { _loadingDevices = false; }
+    }
+
+    private static bool IsCableInput(string name) =>
+        name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase) &&
+        name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase);
+
+    private void OnManagedRouting(object sender, RoutedEventArgs e)
+    {
+        if (_service.IsRunning)
+        {
+            MessageBox.Show("Stop multi-output before changing the Windows audio source.", "Managed routing", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var result = MessageBox.Show(
+            "Optional managed routing lets every physical speaker use DSP. Install VB-Audio's separate donationware VB-CABLE driver from its official site, then set CABLE Input as Windows output. Do not enable Listen to this device on CABLE Output or any other monitoring route. Keep speaker volumes low initially. Select physical speakers in WaveSync and start. To revert, stop and set Lenovo (or your usual device) as Windows output. Without WaveSync running the virtual source is silent.\n\nOpen Windows sound settings? Choose No to open the official VB-CABLE site instead.",
+            "Managed speaker routing", MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
+        try
+        {
+            if (result == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
+            else if (result == MessageBoxResult.No)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://vb-audio.com/Cable/") { UseShellExecute = true });
+        }
+        catch (Exception ex) { StatusText.Text = $"Could not open setup: {ex.Message}"; }
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
@@ -439,8 +468,13 @@ public partial class MainWindow : Window
                     return;
                 }
 
+                var source = Devices.FirstOrDefault(d => d.IsDefault);
+                if (source == null) throw new InvalidOperationException("No Windows default playback source found. Refresh devices.");
+                if (source.IsVirtualCable && MessageBox.Show("Use CABLE Input as a silent source? Confirm that CABLE Output listening/monitoring is disabled. All sound will be routed only to the selected speakers while WaveSync is running.", "Managed routing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 // Clear stale native selections left by an earlier failed start.
                 _service.Stop();
+                _managedSessionSource = source.IsVirtualCable ? source.Id : null;
+                _service.SetManagedSource(_managedSessionSource);
                 foreach (var item in selected)
                 {
                     _service.AddOutput(item.Id);
@@ -459,6 +493,7 @@ public partial class MainWindow : Window
             else
             {
                 _service.Stop();
+                _managedSessionSource = null;
                 SetIdleUi("Stopped.");
             }
 
@@ -498,9 +533,17 @@ public partial class MainWindow : Window
 
     private void OnTelemetryTick(object? sender, EventArgs e)
     {
-        if (_service.IsRunning)
+        if (_telemetryTimer.IsEnabled)
         {
             var st = _service.GetStatus();
+            if (!st.IsRunning)
+            {
+                var managed = _managedSessionSource != null;
+                _managedSessionSource = null;
+                LoadDevices();
+                SetIdleUi(managed ? "Managed source changed or disconnected. Select source and restart." : "Audio engine stopped. Refresh and restart.");
+                return;
+            }
             TelemetryText.Text =
                 $"{st.FramesCaptured:N0} frames  ·  {st.CaptureSampleRate:N0} Hz  ·  {st.OutputCount} outputs  ·  {st.BufferUnderruns} underruns";
         }
@@ -550,15 +593,16 @@ public class DeviceItem : INotifyPropertyChanged
     public required string Name { get; set; }
     public bool IsDefault { get; set; }
 
-    public bool IsSecondary => !IsDefault;
+    public bool IsVirtualCable { get; set; }
+    public bool IsSecondary => !IsDefault && !IsVirtualCable;
     public bool CanAdjustVolume { get; set; } = true;
     public string VolumeHint => IsDefault ? "Windows master volume (all apps on this endpoint)." : "WaveSync output gain.";
     public string DelayLabel => IsDefault ? "Direct" : "Delay";
     public string DelayDisplay => IsDefault ? "—" : $"{DelayMs:0}";
 
-    public string RoleLabel => IsDefault ? (CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
+    public string RoleLabel => IsVirtualCable ? (IsDefault ? "Virtual source · no speaker output" : "Virtual source · select in Windows") : IsDefault ? (CanAdjustVolume ? "Windows volume · direct playback" : "Windows volume unavailable") : "Secondary output";
 
-    public string BadgeText => IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
+    public string BadgeText => IsVirtualCable ? "Source" : IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
 
     public Brush BadgeBackground => IsDefault
         ? new SolidColorBrush(Color.FromArgb(40, 0x3E, 0x92, 0xE6))

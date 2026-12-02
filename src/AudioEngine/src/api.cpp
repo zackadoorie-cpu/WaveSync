@@ -52,6 +52,12 @@ WAVESYNC_API void wavesync_engine_destroy(WaveSyncEngine engine) {
     }
 }
 
+WAVESYNC_API WaveSyncResult wavesync_set_managed_source(WaveSyncEngine engine, const char* id) {
+    if (!engine) return WAVESYNC_ERROR_INVALID_ARG;
+    try { return static_cast<Engine*>(engine)->set_managed_source(id); }
+    catch (...) { return WAVESYNC_ERROR_UNKNOWN; }
+}
+
 WAVESYNC_API WaveSyncResult wavesync_engine_start(WaveSyncEngine engine) {
     if (!engine) return WAVESYNC_ERROR_INVALID_ARG;
 

@@ -170,6 +170,9 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_engine_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static extern void EngineDestroy(nint engine);
 
+    [DllImport(DllName, EntryPoint = "wavesync_set_managed_source", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int SetManagedSource(nint engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+
     [DllImport(DllName, EntryPoint = "wavesync_engine_start", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int EngineStart(nint engine);
 
