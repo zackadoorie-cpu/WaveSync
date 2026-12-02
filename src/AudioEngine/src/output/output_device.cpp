@@ -3,6 +3,7 @@
  */
 
 #include "output_device.h"
+#include "../dsp/dialogue_clarity.h"
 #include <avrt.h>
 #include <algorithm>
 #include <cstring>
@@ -283,6 +284,8 @@ void OutputDevice::render_thread_func() {
     dsp::ToneEq eq;
     dsp::Dynamics dynamics;
     dsp::LoudnessLeveler leveler;
+    dsp::DialogueClarity dialogue;
+    dialogue.configure(sample_rate_,channels_);
     bool applied_leveling = false;
     uint32_t applied_dynamics = 0;
     uint32_t applied_eq = dsp::ToneSettings{}.pack();
@@ -311,6 +314,7 @@ void OutputDevice::render_thread_func() {
         if (frames_read == 0) {
             filter.reset();
             eq.reset();
+            dialogue.reset();
             dynamics.reset();
             // Keep the slow level estimate through short render underruns.
             render_client_->ReleaseBuffer(frames_needed, AUDCLNT_BUFFERFLAGS_SILENT);
@@ -330,6 +334,7 @@ void OutputDevice::render_thread_func() {
             applied_eq = requested_eq;
         }
         if (filter_supported) eq.process(read_buffer.data(), frames_read);
+        dialogue.process(read_buffer.data(),frames_read,dialogue_.load(std::memory_order_acquire));
         if (filter_supported && applied_filter != 0)
             filter.process(read_buffer.data(), frames_read);
 

@@ -121,6 +121,11 @@ public class AudioEngineService : IAudioEngineService
         ThrowIfError(result, "Failed to set volume");
     }
 
+    internal void SetDialogue(string deviceId,bool enabled)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetDialogue(_engine,deviceId,enabled?1:0),"Failed to set dialogue clarity");
+    }
     public void SetLeveling(string deviceId, bool enabled)
     {
         EnsureNotDisposed();

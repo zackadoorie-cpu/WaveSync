@@ -113,3 +113,7 @@ add_test(NAME MeasurementWindowTests COMMAND WaveSyncMeasurementWindowTests)
 add_executable(WaveSyncManagedProbeGuardTests tests/managed_probe_guard_tests.cpp)
 target_include_directories(WaveSyncManagedProbeGuardTests PRIVATE src)
 add_test(NAME ManagedProbeGuardTests COMMAND WaveSyncManagedProbeGuardTests)
+
+add_executable(WaveSyncDialogueClarityTests tests/dialogue_clarity_tests.cpp)
+target_include_directories(WaveSyncDialogueClarityTests PRIVATE src)
+add_test(NAME DialogueClarityTests COMMAND WaveSyncDialogueClarityTests)

@@ -43,6 +43,7 @@ public:
     WaveSyncResult remove_output(const char* device_id);
 
     WaveSyncResult set_volume(const char* device_id, float volume);
+    WaveSyncResult set_dialogue(const char* device_id,bool enabled);
     WaveSyncResult set_leveling(const char* device_id, bool enabled);
     WaveSyncResult set_dynamics(const char* device_id, uint32_t mode);
     WaveSyncResult set_eq(const char* device_id, dsp::ToneSettings settings);
@@ -78,6 +79,7 @@ private:
         dsp::ToneSettings eq{};
         uint32_t dynamics_mode = 0;
         bool leveling = false;
+        bool dialogue = false;
     };
 
     void on_device_event(DeviceEventType type, const std::wstring& device_id);

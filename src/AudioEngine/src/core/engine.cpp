@@ -140,6 +140,7 @@ WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_
     output->set_eq(sel.eq);
     output->set_dynamics(sel.dynamics_mode);
     output->set_leveling(sel.leveling);
+    output->set_dialogue(sel.dialogue);
     hr = output->start();
     if (FAILED(hr)) {
         return WAVESYNC_ERROR_AUDIO_CLIENT;
@@ -476,6 +477,19 @@ WaveSyncResult Engine::set_volume(const char* device_id, float volume) {
     }
 
     return found ? WAVESYNC_OK : WAVESYNC_ERROR_NOT_FOUND;
+}
+
+WaveSyncResult Engine::set_dialogue(const char* device_id,bool enabled) {
+    if(!device_id)return WAVESYNC_ERROR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto wid=utf8_to_wide(device_id);
+    for(auto& sel:selected_devices_){
+        if(sel.id!=wid)continue;
+        sel.dialogue=enabled;
+        if(auto* output=find_output(wid))output->set_dialogue(enabled);
+        return WAVESYNC_OK;
+    }
+    return WAVESYNC_ERROR_NOT_FOUND;
 }
 
 WaveSyncResult Engine::set_leveling(const char* device_id, bool enabled) {
