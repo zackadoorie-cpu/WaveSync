@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.16 — hardware test
+# WaveSync Enhanced 1.2.0-preview.17 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -58,3 +58,6 @@ Select participating physical outputs in the main window, open AutoSync diagnost
 
 ## Preview 16
 With VB-CABLE as Windows default and monitoring disabled, stop ordinary multi-output, pause all other audio, open diagnostics, choose physical mic and speaker, enable managed path and run three measurements. Compare isolated and managed baselines (changing mode clears results). Test disconnection/default change, silence, clipping, microphone release and normal playback restoration. No endpoint volume, profile, or delay changes. Direct mode does not offer managed path. Synthetic tests validate amplitude guard, not full hardware timing.
+
+## Preview 17
+With managed routing, measure all selected speakers using repeated managed path, calculate preview, choose Review and try managed delays. Verify decline changes nothing. Confirm and check main slider values, start manually, listen, stop and choose Undo AutoSync. Test source/selection change and later manual delay edit; undo should refuse rather than overwrite. Test another confirmed trial replaces the previous undo record. Saved profiles unchanged unless explicitly saved. Undo is session-only. Hardware timing remains experimental.
