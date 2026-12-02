@@ -283,7 +283,7 @@ public partial class MainWindow : Window
                 _managedSessionSource = null;
                 SetIdleUi("Stopped for routing setup.");
             }
-            var wizard = new RoutingWizard(() => LoadDevices() ? GetRoutingSnapshot() : null) { Owner = this };
+            var wizard = new RoutingWizard(() => LoadDevices() ? Devices.Select(d => new RoutingEndpoint(d.Id, d.Name, d.IsDefault, d.IsSelected)).ToArray() : null) { Owner = this };
             wizard.ShowDialog();
             LoadDevices();
         }
