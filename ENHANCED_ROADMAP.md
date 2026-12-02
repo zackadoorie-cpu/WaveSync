@@ -13,6 +13,7 @@ Upstream: [WaveSync by Indal Singh](https://github.com/Indal-Singh/WaveSync), MI
 Per-secondary-output EQ, high-pass filters, limiter and bypass; do not promise processing on the directly played default endpoint.
 ## 1.4 — AutoSync
 Opt-in microphone calibration, confidence checks, delay alignment and clock drift; account for direct endpoint limitations and Bluetooth reconnects.
+See [AutoSync design and integration gates](AUTOSYNC.md).
 ## 1.5 — local AI
 Optional speech denoising and de-reverberation; music bypass; benchmark CPU, latency and quality.
 ## 1.6 — room intelligence
