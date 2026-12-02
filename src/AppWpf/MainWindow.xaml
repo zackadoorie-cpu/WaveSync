@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WaveSync — One Sound. Every Speaker."
         Icon="app.ico"
-        Height="600" Width="760"
+        Height="670" Width="760"
         MinHeight="480" MinWidth="620"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
@@ -204,8 +204,18 @@
             </StackPanel>
         </Border>
 
-        <!-- Device list -->
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,0,18">
+        <!-- Profiles and device list -->
+        <DockPanel Grid.Row="2" Margin="0,0,0,18">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <WrapPanel>
+                    <ComboBox Name="ProfileBox" Width="190" IsEditable="True" Margin="0,0,8,0" AutomationProperties.Name="Profile name"/>
+                    <Button Content="Save" Click="OnSaveProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                    <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                    <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}"/>
+                </WrapPanel>
+                <TextBlock Text="Name and save a profile. Stop streaming before loading. Default device plays directly through Windows." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+            </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="DevicesList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -262,7 +272,7 @@
                                                    VerticalAlignment="Center"/>
                                         <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
                                                 Minimum="0" Maximum="100"
-                                                Value="{Binding VolumePercent}"
+                                                IsEnabled="{Binding IsSecondary}" ToolTip="Default playback volume is controlled by Windows." Value="{Binding VolumePercent}"
                                                 ValueChanged="OnVolumeChanged" Margin="0,0,6,0"/>
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding VolumePercent, StringFormat={}{0:0}}"
@@ -279,7 +289,7 @@
                                                    VerticalAlignment="Center"/>
                                         <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
                                                 Minimum="0" Maximum="500"
-                                                Value="{Binding DelayMs}"
+                                                IsEnabled="{Binding IsSecondary}" ToolTip="Default playback is not delayed by WaveSync." Value="{Binding DelayMs}"
                                                 ValueChanged="OnDelayChanged" Margin="0,0,6,0"/>
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding DelayMs, StringFormat={}{0:0}}"
@@ -293,6 +303,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
+        </DockPanel>
 
         <!-- Action -->
         <Button Grid.Row="3" Name="ActionBtn" Click="OnActionClick"

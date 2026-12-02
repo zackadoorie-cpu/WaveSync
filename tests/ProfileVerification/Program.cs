@@ -1,0 +1,39 @@
+using WaveSync.Wpf;
+var root = Path.Combine(Path.GetTempPath(), "WaveSync-test-" + Guid.NewGuid());
+Directory.CreateDirectory(root);
+try
+{
+    var path = Path.Combine(root, "profiles.json");
+    var store = new ProfileStore(path);
+    void Check(bool ok, string label) { if (!ok) throw new Exception(label); }
+    void Reject(Action action)
+    {
+        try { action(); }
+        catch (InvalidDataException) { return; }
+        throw new Exception("Invalid data was accepted");
+    }
+    Check(store.Load().Count == 0, "Empty store");
+    var devices = new[] { new ProfileDevice("usb", "Logitech", true, 30, 125), new ProfileDevice("bt", "Lenovo", true, 60, 0), new ProfileDevice("hdmi", "Monitor", false, 0, 20) };
+    store.Save(new("Dialogue", devices));
+    var loaded = new ProfileStore(path).Load().Single();
+    Check(loaded.Name == "Dialogue" && loaded.Devices.SequenceEqual(devices), "Round trip");
+    store.Save(new("Music", devices));
+    store.Save(new("dialogue", devices));
+    Check(store.Load().Count == 2, "Case-insensitive replace");
+    Reject(() => store.Save(new("Bad", [new("usb", "Test", true, 101, 0)])));
+    Reject(() => store.Save(new("Bad", [devices[0], devices[0]])));
+    Reject(() => store.Save(new("Bad", [new("usb", "Test", true, 1, 501)])));
+    Reject(() => store.Save(new("Bad", [new("usb", "Test", true, double.NaN, 1)])));
+    Check(store.Load().Count == 2, "Rejected write preserves file");
+    store.Delete("MUSIC");
+    Check(store.Load().Count == 1, "Delete");
+    File.WriteAllText(path, "{broken");
+    try { store.Save(new("New", devices)); throw new Exception("Corruption overwritten"); }
+    catch (System.Text.Json.JsonException) { }
+    Check(File.ReadAllText(path) == "{broken", "Corruption preserved");
+    File.WriteAllText(path, "{\"Version\":2,\"Profiles\":[]}");
+    Reject(() => store.Save(new("New", devices)));
+    Check(!Directory.EnumerateFiles(root, "*.tmp").Any(), "No temporary files");
+    Console.WriteLine("Profile store checks passed.");
+}
+finally { Directory.Delete(root, true); }
