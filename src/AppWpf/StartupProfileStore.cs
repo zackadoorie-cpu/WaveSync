@@ -31,7 +31,7 @@ internal sealed class StartupProfileStore(string path)
     }
     internal void Save(StartupProfilePreference? p)
     {
-        if(p==null){File.Delete(path);return;}
+        if(p==null){if(File.Exists(path))File.Delete(path);return;}
         Validate(p);
         var full=Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
