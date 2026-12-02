@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private void RememberDevices()
     {
         foreach (var d in Devices)
-            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs);
+            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect);
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -233,7 +233,9 @@ public partial class MainWindow : Window
                     CanAdjustVolume = canVolume,
                     IsSelected = isSelected,
                     VolumePercent = vol,
-                    DelayMs = delay
+                    DelayMs = delay,
+                    HighPassHz = known ? prev!.HighPassHz : 0,
+                    Protect = known && prev!.Protect
                 });
             }
 
@@ -267,6 +269,7 @@ public partial class MainWindow : Window
                 _service.AddOutput(item.Id);
                 _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
                 _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
+                _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
             }
             else
             {
@@ -341,6 +344,21 @@ public partial class MainWindow : Window
         finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
     }
 
+    private void OnFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingDevices || _isExiting || !_service.IsRunning || sender is not FrameworkElement fe ||
+            fe.DataContext is not DeviceItem item || !item.IsSelected || !item.IsSecondary) return;
+        try { _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect); }
+        catch (Exception ex) { StatusText.Text = $"Filter unavailable: {ex.Message}"; }
+    }
+
+    private void OnHighPassChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+            item.HighPassHz = (int)Math.Round(e.NewValue);
+        OnFilterChanged(sender, e);
+    }
+
     private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
@@ -369,6 +387,7 @@ public partial class MainWindow : Window
                     _service.AddOutput(item.Id);
                     _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
                     _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
+                _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
                 }
 
                 _service.Start();
@@ -440,6 +459,19 @@ public class DeviceItem : INotifyPropertyChanged
     private bool _isSelected;
     private double _volumePercent = 100;
     private double _delayMs;
+    private int _highPassHz;
+    private bool _protect;
+    public int HighPassHz
+    {
+        get => _highPassHz;
+        set { if (_highPassHz == value) return; _highPassHz = Math.Clamp(value, 0, 500); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HighPassHz))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HighPassDisplay))); }
+    }
+    public string HighPassDisplay => IsDefault ? "—" : HighPassHz == 0 ? "Off" : $"{HighPassHz} Hz";
+    public bool Protect
+    {
+        get => _protect;
+        set { if (_protect == value) return; _protect = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Protect))); }
+    }
 
     public required string Id { get; set; }
     public required string Name { get; set; }

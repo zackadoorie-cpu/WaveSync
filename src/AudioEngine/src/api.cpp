@@ -145,6 +145,12 @@ WAVESYNC_API WaveSyncResult wavesync_set_volume(
     }
 }
 
+WAVESYNC_API WaveSyncResult wavesync_set_device_filter(WaveSyncEngine engine, const char* device_id, uint32_t cutoff_hz, int32_t protect) {
+    if (!engine || (protect != 0 && protect != 1)) return WAVESYNC_ERROR_INVALID_ARG;
+    try { return static_cast<Engine*>(engine)->set_filter(device_id, cutoff_hz, protect != 0); }
+    catch (...) { return WAVESYNC_ERROR_UNKNOWN; }
+}
+
 WAVESYNC_API WaveSyncResult wavesync_set_device_delay(
     WaveSyncEngine engine,
     const char* device_id,

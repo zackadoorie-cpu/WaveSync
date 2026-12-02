@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.2 — hardware test
+# WaveSync Enhanced 1.2.0-preview.3 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -16,3 +16,6 @@ CI verifies compilation and deterministic persistence/native ring buffer tests, 
 ## Preview 2 checks
 - Adjust Lenovo as Windows default while idle and streaming; Windows volume should follow. Change Windows volume externally then Refresh devices to read it. Mute is not changed. Delay remains unavailable for direct playback; use another default if Lenovo needs managed delay.
 - Check updates queries the official fork releases. Only a newer supported version with a ZIP and SHA-256 asset is offered. Explicit approval downloads and verifies it, extracts into a new local version folder, and optionally stops streaming and launches it. No silent overwrite; old version remains usable. Profiles remain shared locally. Checksum protects integrity, not publisher authenticity; builds are unsigned.
+
+## Preview 3 checks
+Start with all filters off and verify original playback. Set Logitech bass cut to 100 or 150 Hz, monitor to 150–200 Hz if desired, at a modest volume. Compare by returning to 0. Clip guard optional, not hardware protection. Save/reload profiles; reconnect and test playback. Default endpoint remains unfiltered. Report clicks, dropouts, missing outputs or unexpected changes.

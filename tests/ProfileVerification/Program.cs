@@ -39,6 +39,15 @@ try
     Check(ReleaseUpdater.Compare("1.3.0-preview.1", "1.2.9") > 0, "Core version order");
     Check(ReleaseUpdater.ParseVersion("v1.2.0-preview.2/evil") == null, "Unsafe version rejected");
     Check(ReleaseUpdater.ParseVersion("v1.2.0-beta") == null, "Unknown channel rejected");
-    Console.WriteLine("Profile store and update version checks passed.");
+    var filtered = new ProfileDevice("filter", "Small speaker", true, 42, 17, 150, true);
+    // Restore a valid document after the corruption checks above.
+    File.Delete(path);
+    store.Save(new("Filtered", [filtered]));
+    Check(store.Load().Single().Devices.Single() == filtered, "DSP profile round trip");
+    Reject(() => store.Save(new("BadFilter", [filtered with { HighPassHz = 501 }])));
+    File.WriteAllText(path, "{\"Version\":1,\"Profiles\":[{\"Name\":\"Legacy\",\"Devices\":[{\"Id\":\"usb\",\"Name\":\"Speaker\",\"Selected\":true,\"Volume\":30,\"Delay\":10}]}]}");
+    var legacy = store.Load().Single().Devices.Single();
+    Check(legacy.HighPassHz == 0 && !legacy.Protect, "Legacy defaults to exact bypass");
+    Console.WriteLine("Profile store, DSP settings and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
