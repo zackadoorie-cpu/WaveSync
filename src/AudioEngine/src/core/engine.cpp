@@ -132,6 +132,7 @@ WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_
     output->set_delay_ms(sel.delay_ms);
     output->set_filter(sel.cutoff_hz, sel.protect);
     output->set_eq(sel.eq);
+    output->set_dynamics(sel.dynamics_mode);
     hr = output->start();
     if (FAILED(hr)) {
         return WAVESYNC_ERROR_AUDIO_CLIENT;
@@ -265,6 +266,7 @@ WaveSyncResult Engine::start() {
             output->set_delay_ms(sel.delay_ms);
     output->set_filter(sel.cutoff_hz, sel.protect);
     output->set_eq(sel.eq);
+    output->set_dynamics(sel.dynamics_mode);
             OutputEntry entry;
             entry.device_id = sel.id;
             entry.device = std::move(output);
@@ -439,6 +441,19 @@ WaveSyncResult Engine::set_volume(const char* device_id, float volume) {
     }
 
     return found ? WAVESYNC_OK : WAVESYNC_ERROR_NOT_FOUND;
+}
+
+WaveSyncResult Engine::set_dynamics(const char* device_id, uint32_t mode) {
+    if (!device_id || mode > 2) return WAVESYNC_ERROR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto wid = utf8_to_wide(device_id);
+    for (auto& sel : selected_devices_) {
+        if (sel.id != wid) continue;
+        sel.dynamics_mode = mode;
+        if (auto* output = find_output(wid)) output->set_dynamics(mode);
+        return WAVESYNC_OK;
+    }
+    return WAVESYNC_ERROR_NOT_FOUND;
 }
 
 WaveSyncResult Engine::set_eq(const char* device_id, dsp::ToneSettings settings) {

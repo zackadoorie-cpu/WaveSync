@@ -79,3 +79,7 @@ add_test(NAME SpeakerFilterTests COMMAND WaveSyncSpeakerFilterTests)
 add_executable(WaveSyncToneEqTests tests/tone_eq_tests.cpp)
 target_include_directories(WaveSyncToneEqTests PRIVATE src)
 add_test(NAME ToneEqTests COMMAND WaveSyncToneEqTests)
+
+add_executable(WaveSyncDynamicsTests tests/dynamics_tests.cpp)
+target_include_directories(WaveSyncDynamicsTests PRIVATE src)
+add_test(NAME DynamicsTests COMMAND WaveSyncDynamicsTests)

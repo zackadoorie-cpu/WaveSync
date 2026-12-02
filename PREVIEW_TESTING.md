@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.4 — hardware test
+# WaveSync Enhanced 1.2.0-preview.5 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -22,3 +22,6 @@ Start with all filters off and verify original playback. Set Logitech bass cut t
 
 ## Preview 4
 Expand Tone EQ on a secondary output. Enable and adjust bass, mid and treble (-6 to +6 dB). Disable EQ for exact EQ bypass; bass cut and clip guard are separate. Boosts reserve automatic headroom and may sound quieter. Save/load, reconnect, compare flat and bypass. Changes may cause a short transient; report clicks or dropouts. Default endpoint is not processed.
+
+## Preview 5 — Smart Dynamics
+On a secondary speaker, choose Off, Gentle or Night. Compare on dialogue and music with constant volume. Compression attenuates louder peaks; does not amplify quiet parts, normalize across tracks or remove room echo. If desired adjust listening volume cautiously. Clip Guard is independent and unchanged. Save/reload profiles and verify reconnects. Default endpoint still bypasses processing. Report pumping, clicks or dropouts. No physical hardware test in CI.

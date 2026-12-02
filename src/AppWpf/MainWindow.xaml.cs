@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private void RememberDevices()
     {
         foreach (var d in Devices)
-            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled);
+            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs, d.HighPassHz, d.Protect, d.BassDb, d.MidDb, d.TrebleDb, d.EqEnabled, d.DynamicsMode);
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -239,7 +239,8 @@ public partial class MainWindow : Window
                     BassDb = known ? prev!.BassDb : 0,
                     MidDb = known ? prev!.MidDb : 0,
                     TrebleDb = known ? prev!.TrebleDb : 0,
-                    EqEnabled = known && prev!.EqEnabled
+                    EqEnabled = known && prev!.EqEnabled,
+                    DynamicsMode = known ? prev!.DynamicsMode : 0
                 });
             }
 
@@ -275,6 +276,7 @@ public partial class MainWindow : Window
                 _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
                 ApplyEq(item);
+                _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
             }
             else
             {
@@ -347,6 +349,16 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { if (!_isExiting) StatusText.Text = $"Update failed: {ex.Message}"; }
         finally { _checkingUpdate = false; if (!_isExiting) UpdateBtn.IsEnabled = true; }
+    }
+
+    private void OnDynamicsChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.ComboBox cb ||
+            cb.DataContext is not DeviceItem item || !cb.IsLoaded || cb.SelectedIndex < 0) return;
+        item.DynamicsMode = cb.SelectedIndex;
+        if (!_service.IsRunning || !item.IsSelected || !item.IsSecondary) return;
+        try { _service.SetDynamics(item.Id, (uint)item.DynamicsMode); }
+        catch (Exception ex) { StatusText.Text = $"Dynamics unavailable: {ex.Message}"; }
     }
 
     private void ApplyEq(DeviceItem item) =>
@@ -424,6 +436,7 @@ public partial class MainWindow : Window
                     _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
                 _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
                 ApplyEq(item);
+                _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
                 }
 
                 _service.Start();
@@ -499,6 +512,8 @@ public class DeviceItem : INotifyPropertyChanged
     private bool _protect;
     private int _bassDb, _midDb, _trebleDb;
     private bool _eqEnabled;
+    private int _dynamicsMode;
+    public int DynamicsMode { get => _dynamicsMode; set { value = Math.Clamp(value, 0, 2); if (_dynamicsMode == value) return; _dynamicsMode = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DynamicsMode))); } }
     public int BassDb { get => _bassDb; set => SetBand(ref _bassDb, value, nameof(BassDb)); }
     public int MidDb { get => _midDb; set => SetBand(ref _midDb, value, nameof(MidDb)); }
     public int TrebleDb { get => _trebleDb; set => SetBand(ref _trebleDb, value, nameof(TrebleDb)); }

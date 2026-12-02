@@ -331,6 +331,15 @@
                                             <TextBlock Text="Auto headroom · *treble center lower at low sample rates" FontSize="10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </Expander>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Dynamics" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" IsEnabled="{Binding IsSecondary}" SelectedIndex="{Binding DynamicsMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectionChanged="OnDynamicsChanged" ToolTip="Gentle or Night compression reduces peaks without boosting quiet audio. Off is bypass.">
+                                            <ComboBoxItem Content="Off"/>
+                                            <ComboBoxItem Content="Gentle"/>
+                                            <ComboBoxItem Content="Night"/>
+                                        </ComboBox>
+                                    </Grid>
                                     <CheckBox Content="Clip guard" IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}" Click="OnFilterChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Optional digital full-scale clamp, not physical speaker protection."/>
                                 </StackPanel>
                             </Grid>

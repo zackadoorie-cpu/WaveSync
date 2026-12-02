@@ -42,6 +42,7 @@ public:
     WaveSyncResult remove_output(const char* device_id);
 
     WaveSyncResult set_volume(const char* device_id, float volume);
+    WaveSyncResult set_dynamics(const char* device_id, uint32_t mode);
     WaveSyncResult set_eq(const char* device_id, dsp::ToneSettings settings);
     WaveSyncResult set_filter(const char* device_id, uint32_t cutoff_hz, bool protect);
     WaveSyncResult set_delay(const char* device_id, uint32_t delay_ms);
@@ -70,6 +71,7 @@ private:
         uint32_t cutoff_hz = 0;
         bool protect = false;
         dsp::ToneSettings eq{};
+        uint32_t dynamics_mode = 0;
     };
 
     void on_device_event(DeviceEventType type, const std::wstring& device_id);
