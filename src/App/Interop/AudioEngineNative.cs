@@ -91,7 +91,7 @@ internal static class AudioEngineNative
 
         string cacheDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WaveSync",
+            "WaveSyncEnhanced",
             "native");
         Directory.CreateDirectory(cacheDir);
         string cacheDll = Path.Combine(cacheDir, "WaveSyncEngine.dll");

@@ -1,7 +1,7 @@
 <Window x:Class="WaveSync.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WaveSync — One Sound. Every Speaker."
+        Title="WaveSync Enhanced — Preview"
         Icon="app.ico"
         Height="670" Width="760"
         MinHeight="480" MinWidth="620"
@@ -180,7 +180,7 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="WaveSync" FontSize="22" FontWeight="SemiBold"
+                    <TextBlock Text="WaveSync Enhanced" FontSize="22" FontWeight="SemiBold"
                                Foreground="{StaticResource TextBrush}"/>
                     <TextBlock Text="One Sound. Every Speaker." FontSize="12"
                                Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
@@ -213,7 +213,7 @@
                     <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
                     <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}"/>
                 </WrapPanel>
-                <TextBlock Text="Name and save a profile. Stop streaming before loading. Default device plays directly through Windows." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                <TextBlock Text="Name and save a profile. Stop streaming before loading. The Windows default always plays directly; use Windows volume for it." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="DevicesList">
@@ -240,7 +240,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <CheckBox Grid.Column="0"
-                                          IsChecked="{Binding IsSelected}"
+                                          IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsSecondary}"
                                           Style="{StaticResource QuietCheckBox}"
                                           VerticalAlignment="Center"
                                           Margin="0,0,14,0"

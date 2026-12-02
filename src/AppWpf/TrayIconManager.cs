@@ -21,7 +21,7 @@ public class TrayIconManager : IDisposable
 
         _notifyIcon = new NotifyIcon
         {
-            Text = "WaveSync — One Sound. Every Speaker.",
+            Text = "WaveSync Enhanced — Preview",
             Visible = true
         };
 
@@ -67,10 +67,10 @@ public class TrayIconManager : IDisposable
         aboutItem.Click += (s, e) =>
         {
             System.Windows.Forms.MessageBox.Show(
-                "WaveSync — One sound. Every speaker.\n\n" +
+                "WaveSync Enhanced — Preview\n\n" +
                 "Indal Singh\n" +
                 "Real-time multi-speaker sync for Windows.\n\n" +
-                "Version 1.1.1",
+                "Version " + (Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "preview"),
                 "About WaveSync",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
@@ -109,8 +109,8 @@ public class TrayIconManager : IDisposable
             _toggleSyncItem.Text = isRunning ? "Stop multi-output" : "Start multi-output";
         }
         _notifyIcon.Text = isRunning
-            ? "WaveSync — Streaming"
-            : "WaveSync — One sound. Every speaker.";
+            ? "WaveSync Enhanced — Streaming"
+            : "WaveSync Enhanced — Preview";
     }
 
     public void NotifyMinimizedToTray()

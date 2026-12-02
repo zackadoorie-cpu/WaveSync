@@ -3,8 +3,8 @@
 Upstream: [WaveSync by Indal Singh](https://github.com/Indal-Singh/WaveSync), MIT license retained. Baseline v1.1.1. No release claims until validated.
 
 ## 1.2 — profiles and convenience
-- [ ] Named profiles: selected endpoints, secondary volume and delay, durable local settings
-- [ ] Safe idle-only loading, missing-device retention, explicit default endpoint limitation
+- [x] Named profiles: selected endpoints, secondary volume and delay, durable local settings
+- [x] Safe idle-only loading, missing-device retention, explicit default endpoint limitation
 - [ ] Windows build and profile tests, real hardware smoke test
 - [ ] Tray switching, aliases, optional startup and explicit last-profile restore
 - [ ] Installer identity and rollback isolation from upstream
