@@ -116,5 +116,12 @@ public class DeviceItem : INotifyPropertyChanged
         Leveling = saved?.Leveling ?? false;
     }
 
+    private string _queueHealth = "";
+    public string QueueHealth
+    {
+        get=>_queueHealth;
+        set { if(_queueHealth==value)return; _queueHealth=value; PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(nameof(QueueHealth))); }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 }

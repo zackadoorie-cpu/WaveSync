@@ -50,6 +50,7 @@ public:
     WaveSyncResult set_delay(const char* device_id, uint32_t delay_ms);
     WaveSyncResult get_delay(const char* device_id, uint32_t* out_delay_ms);
     WaveSyncResult get_status(WaveSyncEngineStatus* status);
+    WaveSyncResult get_output_health(const char* id,WaveSyncOutputHealth* health);
 
     void set_device_event_callback(WaveSyncDeviceEventCallback callback) {
         std::lock_guard<std::mutex> lock(mutex_);

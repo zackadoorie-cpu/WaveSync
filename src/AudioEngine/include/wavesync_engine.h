@@ -216,6 +216,14 @@ WAVESYNC_API WaveSyncResult wavesync_measure_managed_path(const wchar_t* source,
  * Status & Diagnostics
  * ============================================================ */
 
+/* Approximate software queue snapshot for an active managed output.
+ * Not hardware presentation latency or a measured clock rate. */
+typedef struct WaveSyncOutputHealth {
+    uint32_t sample_rate, queued_frames, capacity_frames, delay_ms;
+    uint64_t generation, underruns, overruns;
+} WaveSyncOutputHealth;
+WAVESYNC_API WaveSyncResult wavesync_get_output_health(WaveSyncEngine engine,const char* device_id,WaveSyncOutputHealth* out_health);
+
 /**
  * Get current engine status.
  */

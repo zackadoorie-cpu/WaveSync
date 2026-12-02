@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private bool _profileSwitchOpen;
     private string? _managedSessionSource;
     private TrialDelayReceipt? _lastDelayTrial;
+    private readonly Dictionary<string,QueueTrend> _queueTrends = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
 
@@ -257,6 +258,8 @@ public partial class MainWindow : Window
     private void SetIdleUi(string status)
     {
         _telemetryTimer.Stop();
+        _queueTrends.Clear();
+        foreach(var device in Devices) device.QueueHealth = "";
         ActionBtnText.Text = "Start multi-output";
         ActionBtn.Background = ActionStartBrush;
         StatusDot.Fill = IdleDotBrush;
@@ -722,6 +725,34 @@ public partial class MainWindow : Window
             }
             TelemetryText.Text =
                 $"{st.FramesCaptured:N0} frames  ·  {st.CaptureSampleRate:N0} Hz  ·  {st.OutputCount} outputs  ·  {st.BufferUnderruns} underruns";
+            UpdateQueueHealth();
+        }
+    }
+
+    private void UpdateQueueHealth()
+    {
+        var tick=Environment.TickCount64;
+        var active=Devices.Where(d=>d.IsSecondary&&d.IsSelected).Select(d=>d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach(var key in _queueTrends.Keys.Where(k=>!active.Contains(k)).ToArray())_queueTrends.Remove(key);
+        foreach(var item in Devices)
+        {
+            if(!item.IsSecondary||!item.IsSelected)
+            {
+                item.QueueHealth=item.IsDefault&&!item.IsVirtualCable?"Direct playback · queue not measurable":"";
+                continue;
+            }
+            try
+            {
+                var health=_service.GetOutputHealth(item.Id);
+                if(health==null){_queueTrends.Remove(item.Id);item.QueueHealth="Output telemetry unavailable";continue;}
+                var h=health.Value;
+                if(!_queueTrends.TryGetValue(item.Id,out var trend))_queueTrends[item.Id]=trend=new QueueTrend();
+                var report=trend.Add(new(tick,h.Generation,h.SampleRate,h.QueuedFrames,h.CapacityFrames,h.DelayMs,h.Underruns,h.Overruns));
+                item.QueueHealth=report==null?"Queue sample unavailable":
+                    $"Queue {report.QueueMs:F0} ms · {report.State}\nUnderruns {h.Underruns} · overruns {h.Overruns}"+
+                    (report.ChangeMs is double change?$"\n30 s trend {change:+0.0;-0.0;0.0} ms":"");
+            }
+            catch { _queueTrends.Remove(item.Id); item.QueueHealth="Output telemetry unavailable"; }
         }
     }
 

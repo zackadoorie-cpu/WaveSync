@@ -259,6 +259,15 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_measure_managed_path", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     internal static extern int MeasureManagedPath([MarshalAs(UnmanagedType.LPWStr)] string source, [MarshalAs(UnmanagedType.LPWStr)] string speaker, [MarshalAs(UnmanagedType.LPWStr)] string microphone, out AcousticReport report);
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeOutputHealth
+    {
+        public uint SampleRate, QueuedFrames, CapacityFrames, DelayMs;
+        public ulong Generation, Underruns, Overruns;
+    }
+    [DllImport(DllName, EntryPoint = "wavesync_get_output_health", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int GetOutputHealth(nint engine,[MarshalAs(UnmanagedType.LPUTF8Str)] string id,out NativeOutputHealth health);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]
