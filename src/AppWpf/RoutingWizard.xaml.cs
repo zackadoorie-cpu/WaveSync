@@ -1,13 +1,16 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 
 namespace WaveSync.Wpf;
 
 public partial class RoutingWizard : Window
 {
-    private readonly Func<RoutingSnapshot?> _refresh;
-    internal RoutingWizard(Func<RoutingSnapshot?> refresh)
+    private readonly Func<RoutingEndpoint[]?> _refresh;
+    private RoutingEndpoint[] _endpoints = [];
+    private string? _restoreId;
+    internal RoutingWizard(Func<RoutingEndpoint[]?> refresh)
     {
         InitializeComponent();
         _refresh = refresh;
@@ -20,8 +23,19 @@ public partial class RoutingWizard : Window
         try
         {
             ErrorText.Text = "";
-            var state = _refresh();
-            if (state == null) throw new InvalidOperationException("Device refresh failed. Try again.");
+            var endpoints = _refresh();
+            if (endpoints == null) throw new InvalidOperationException("Device refresh failed. Try again.");
+            _endpoints = endpoints;
+            var state = RoutingSetup.Inspect(endpoints);
+            var current = endpoints.SingleOrDefault(d => d.IsDefault);
+            var selectedId = (RestoreBox.SelectedItem as RoutingEndpoint)?.Id ?? _restoreId;
+            var physical = endpoints.Where(d => !RoutingSetup.IsCableInput(d.Name)).ToArray();
+            RestoreBox.ItemsSource = physical;
+            RestoreBox.SelectedItem = physical.FirstOrDefault(d => d.Id == selectedId);
+            EnableFullBtn.IsEnabled = state.Stage == RoutingStage.SelectCable && state.CableCount == 1;
+            RestoreBtn.IsEnabled = state.Stage == RoutingStage.ManagedReady && physical.Length > 0;
+            RestoreBox.IsEnabled = RestoreBtn.IsEnabled;
+            if (current != null && !RoutingSetup.IsCableInput(current.Name)) _restoreId = current.Id;
             StageText.Text = state.Status;
             DefaultText.Text = $"Windows output: {state.DefaultName}";
             CountText.Text = $"Active cable endpoints: {state.CableCount} · Other endpoints: {state.SpeakerCount} · Selected outputs: {state.SelectedCount}";
@@ -38,6 +52,8 @@ public partial class RoutingWizard : Window
         }
         catch (Exception ex)
         {
+            _endpoints = [];
+            EnableFullBtn.IsEnabled = RestoreBtn.IsEnabled = RestoreBox.IsEnabled = false;
             StageText.Text = "Detection unavailable";
             DefaultText.Text = CountText.Text = "";
             InstallText.Text = SwitchText.Text = ReadyText.Text = "";
@@ -49,6 +65,44 @@ public partial class RoutingWizard : Window
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, Arguments = args ?? "" }); }
         catch (Exception ex) { ErrorText.Text = $"Could not open: {ex.Message}"; }
+    }
+
+    private void OnEnableFull(object sender,RoutedEventArgs e)
+    {
+        RefreshStatus();
+        if(!EnableFullBtn.IsEnabled)return;
+        var target=_endpoints.Single(d=>RoutingSetup.IsCableInput(d.Name));
+        ChangeDefault(target,true);
+    }
+    private void OnRestore(object sender,RoutedEventArgs e)
+    {
+        RefreshStatus();
+        if(!RestoreBtn.IsEnabled||RestoreBox.SelectedItem is not RoutingEndpoint target)
+        {SwitchResult.Text="Choose your usual physical playback device.";return;}
+        ChangeDefault(target,false);
+    }
+    private void ChangeDefault(RoutingEndpoint target,bool managed)
+    {
+        var current=_endpoints.SingleOrDefault(d=>d.IsDefault);
+        if(current==null)return;
+        string detail=managed
+            ? "Confirm CABLE Output listening and other monitoring routes are disabled. Windows may be silent until you start WaveSync. Lower physical speaker levels before starting."
+            : "WaveSync will remain stopped; Windows will play directly through the selected device.";
+        if(System.Windows.MessageBox.Show($"Change all Windows playback defaults (including communications) from {current.Name} to {target.Name}?\n\n{detail}\n\nNo recording defaults or saved profiles will change.","Speaker routing",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        try
+        {
+            WindowsPlaybackPolicy.Switch(current.Id,target.Id);
+            if(managed)_restoreId=current.Id;
+            RefreshStatus();
+            SwitchResult.Text=_endpoints.Any(d=>d.IsDefault&&d.Id==target.Id)
+                ? (managed?"Full speaker control source selected. Return to speakers and start when ready.":"Direct playback restored.")
+                : "Windows policy switch completed, but WaveSync could not confirm the refreshed default. Check Windows Sound.";
+        }
+        catch(Exception ex)
+        {
+            RefreshStatus();
+            SwitchResult.Text=$"{ex.Message} Open Windows Sound for manual switching.";
+        }
     }
 
     private void OnDownload(object sender, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");

@@ -60,6 +60,23 @@ try
     Check(RoutingSetup.Inspect([lenovo, cable with { IsDefault = true }]).Stage == RoutingStage.NoDefault, "Ambiguous defaults");
     Check(!RoutingSetup.IsCableInput("CABLE Output (VB-Audio Virtual Cable)"), "Recording side not recognized");
     Check(!RoutingSetup.IsCableInput("CABLE Input (Other vendor)"), "Other cable not recognized");
+    string[] roles = ["bt","bt","bt"];
+    string[] ReadRoles()=>roles.ToArray();
+    void SetRole(string id,int role)=>roles[role]=id;
+    DefaultRoutingTransaction.Switch("bt","cable",ReadRoles,SetRole);
+    Check(roles.All(id=>id=="cable"),"verified switch");
+    DefaultRoutingTransaction.Switch("cable","bt",ReadRoles,SetRole);
+    Check(roles.All(id=>id=="bt"),"verified restore");
+    roles[2]="headset"; int writes=0;
+    try { DefaultRoutingTransaction.Switch("bt","cable",ReadRoles,(id,role)=>{writes++;SetRole(id,role);}); throw new Exception("split roles accepted"); }
+    catch(InvalidOperationException) {}
+    Check(writes==0&&roles[2]=="headset","split roles unchanged");
+    roles=["bt","bt","bt"];
+    try { DefaultRoutingTransaction.Switch("bt","cable",ReadRoles,(id,role)=>{if(id=="cable"&&role==1)throw new IOException("simulated failure");SetRole(id,role);});throw new Exception("partial switch accepted"); }
+    catch(InvalidOperationException) {}
+    Check(roles.All(id=>id=="bt"),"partial switch rolled back");
+    DefaultRoutingTransaction.Switch("bt","cable",ReadRoles,(id,role)=>roles=[id,id,id]);
+    Check(roles.All(id=>id=="cable"),"coupled Windows roles");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

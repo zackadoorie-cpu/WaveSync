@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.10 — hardware test
+# WaveSync Enhanced 1.2.0-preview.11 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -40,3 +40,6 @@ Click AutoSync mic check, stop playback if prompted, select a physical microphon
 
 ## Preview 10
 Open AutoSync diagnostics, stop multi-output when prompted, select a physical output, lower device volume, pause other audio and confirm Play short test sound. Verify only the selected speaker chirps. Test USB, HDMI, Bluetooth, device removal, repeated tests, and reopening playback afterward. No microphone capture or latency recommendation during speaker test; no profile changes. Digital amplitude is not an acoustic SPL guarantee.
+
+## Preview 11 — explicit default switch
+The routing wizard offers an experimental Enable full speaker control button when exactly one standard VB-CABLE input is detected. Confirm all three playback role changes (including communications); split or changed defaults are refused. No microphone defaults, driver installation, volume changes, profile writes or playback start. Restore direct playback by explicitly selecting a physical endpoint. Prior device is suggested within the wizard session. Failed partial switches attempt verified rollback unless an unrelated change is observed; manual Windows Sound fallback remains. This uses undocumented IPolicyConfig, which may fail on some Windows builds; CI does not verify live Windows policy or Bluetooth. Lower physical volume before starting; existing master volume and WaveSync gain may compound. Test switching, reopening wizard, disconnected target, mixed roles, restore and original controls; do not enable monitoring.
