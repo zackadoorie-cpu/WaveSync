@@ -128,7 +128,7 @@ WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_
     }
 
     auto output = std::make_shared<OutputDevice>();
-    hr = output->initialize(mm_device, sel.id, channels, rate);
+    hr = output->initialize(mm_device, sel.id, channels, rate, drift_enabled_);
     mm_device->Release();
     if (FAILED(hr)) {
         return (hr == AUDCLNT_E_UNSUPPORTED_FORMAT) ? WAVESYNC_ERROR_FORMAT : WAVESYNC_ERROR_AUDIO_CLIENT;
@@ -579,6 +579,24 @@ WaveSyncResult Engine::get_delay(const char* device_id, uint32_t* out_delay_ms) 
     }
 
     return WAVESYNC_ERROR_NOT_FOUND;
+}
+
+WaveSyncResult Engine::configure_drift(bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(running_.load(std::memory_order_acquire))return WAVESYNC_ERROR_ALREADY_RUNNING;
+    drift_enabled_=enabled;
+    return WAVESYNC_OK;
+}
+
+WaveSyncResult Engine::set_output_rate_ppm(const char* id,uint64_t generation,uint32_t delay,uint64_t underruns,uint64_t overruns,int32_t ppm) {
+    if(!id||!*id||ppm < -250||ppm > 250)return WAVESYNC_ERROR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(!running_.load(std::memory_order_acquire)||!drift_enabled_)return WAVESYNC_ERROR_NOT_RUNNING;
+    auto* output=find_output(utf8_to_wide(id));
+    if(!output||!output->is_running()||output->generation()!=generation)return WAVESYNC_ERROR_NOT_FOUND;
+    if(ppm!=0&&(output->get_delay_ms()!=delay||output->underruns()!=underruns||output->overruns()!=overruns))
+        return WAVESYNC_ERROR_BUFFER;
+    return SUCCEEDED(output->set_rate_ppm(ppm))?WAVESYNC_OK:WAVESYNC_ERROR_AUDIO_CLIENT;
 }
 
 WaveSyncResult Engine::get_output_health(const char* id,WaveSyncOutputHealth* health) {

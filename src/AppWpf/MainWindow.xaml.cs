@@ -45,6 +45,15 @@ public partial class MainWindow : Window
     private bool _profileSwitchOpen;
     private string? _managedSessionSource;
     private TrialDelayReceipt? _lastDelayTrial;
+    private sealed class DriftSession(ulong generation)
+    {
+        internal readonly ulong Generation=generation;
+        internal readonly DriftController Controller=new();
+        internal int? Applied;
+        internal bool Unsupported;
+    }
+    private readonly Dictionary<string,DriftSession> _driftSessions=new(StringComparer.OrdinalIgnoreCase);
+    private bool _driftActive;
     private readonly Dictionary<string,QueueTrend> _queueTrends = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
@@ -300,6 +309,10 @@ public partial class MainWindow : Window
     {
         _telemetryTimer.Stop();
         _queueTrends.Clear();
+        _driftSessions.Clear();
+        _driftActive=false;
+        DriftBox.IsChecked=false;
+        DriftBox.IsEnabled=true;
         foreach(var device in Devices) device.QueueHealth = "";
         ActionBtnText.Text = "Start multi-output";
         ActionBtn.Background = ActionStartBrush;
@@ -312,6 +325,7 @@ public partial class MainWindow : Window
 
     private void SetActiveUi()
     {
+        DriftBox.IsEnabled=false;
         ActionBtnText.Text = "Stop multi-output";
         ActionBtn.Background = DangerBrush;
         StatusDot.Fill = ActiveDotBrush;
@@ -696,6 +710,9 @@ public partial class MainWindow : Window
                 _service.Stop();
                 _managedSessionSource = source.IsVirtualCable ? source.Id : null;
                 _service.SetManagedSource(_managedSessionSource);
+                _driftActive=!unattended&&DriftBox.IsChecked==true;
+                _service.ConfigureDrift(_driftActive);
+                _driftSessions.Clear();
                 foreach (var item in selected)
                 {
                     _service.AddOutput(item.Id);
@@ -790,6 +807,7 @@ public partial class MainWindow : Window
         var tick=Environment.TickCount64;
         var active=Devices.Where(d=>d.IsSecondary&&d.IsSelected).Select(d=>d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach(var key in _queueTrends.Keys.Where(k=>!active.Contains(k)).ToArray())_queueTrends.Remove(key);
+        foreach(var key in _driftSessions.Keys.Where(k=>!active.Contains(k)).ToArray())_driftSessions.Remove(key);
         foreach(var item in Devices)
         {
             if(!item.IsSecondary||!item.IsSelected)
@@ -800,16 +818,59 @@ public partial class MainWindow : Window
             try
             {
                 var health=_service.GetOutputHealth(item.Id);
-                if(health==null){_queueTrends.Remove(item.Id);item.QueueHealth="Output telemetry unavailable";continue;}
+                if(health==null)
+                {
+                    _queueTrends.Remove(item.Id);
+                    if(_driftSessions.TryGetValue(item.Id,out var previous)&&previous.Applied.GetValueOrDefault()!=0)
+                    { StopDriftTrial("Corrected output telemetry lost. Restart playback to continue."); return; }
+                    _driftSessions.Remove(item.Id);item.QueueHealth="Output telemetry unavailable";continue;
+                }
                 var h=health.Value;
                 if(!_queueTrends.TryGetValue(item.Id,out var trend))_queueTrends[item.Id]=trend=new QueueTrend();
-                var report=trend.Add(new(tick,h.Generation,h.SampleRate,h.QueuedFrames,h.CapacityFrames,h.DelayMs,h.Underruns,h.Overruns));
+                var reading=new QueueReading(tick,h.Generation,h.SampleRate,h.QueuedFrames,h.CapacityFrames,h.DelayMs,h.Underruns,h.Overruns);
+                var report=trend.Add(reading);
                 item.QueueHealth=report==null?"Queue sample unavailable":
                     $"Queue {report.QueueMs:F0} ms · {report.State}\nUnderruns {h.Underruns} · overruns {h.Overruns}"+
                     (report.ChangeMs is double change?$"\n30 s trend {change:+0.0;-0.0;0.0} ms":"");
+                if(_driftActive&&!UpdateDrift(item,h,reading))return;
             }
-            catch { _queueTrends.Remove(item.Id); item.QueueHealth="Output telemetry unavailable"; }
+            catch
+            {
+                if(_driftSessions.TryGetValue(item.Id,out var previous)&&previous.Applied.GetValueOrDefault()!=0)
+                {StopDriftTrial("Rate correction could not be verified. Restart playback to continue.");return;}
+                _queueTrends.Remove(item.Id);item.QueueHealth="Output telemetry unavailable";
+            }
         }
+    }
+
+    private bool UpdateDrift(DeviceItem item,WaveSync.Interop.AudioEngineNative.NativeOutputHealth h,QueueReading reading)
+    {
+        if(!_driftSessions.TryGetValue(item.Id,out var state)||state.Generation!=h.Generation)
+            _driftSessions[item.Id]=state=new DriftSession(h.Generation);
+        if(state.Unsupported){item.QueueHealth+="\nRate adjustment unavailable · normal playback";return true;}
+        var decision=state.Controller.Add(reading);
+        if(state.Applied!=decision.Ppm)
+        {
+            if(!_service.SetOutputRatePpm(item.Id,h,decision.Ppm))
+            {
+                // If a previous nonzero rate cannot be restored, stop the
+                // stream rather than leave an unverified correction active.
+                if(state.Applied.GetValueOrDefault()!=0&&!_service.SetOutputRatePpm(item.Id,h,0))
+                {StopDriftTrial("Could not restore nominal stream rate. Restart playback to continue.");return false;}
+                state.Applied=0;state.Unsupported=true;
+                item.QueueHealth+="\nRate adjustment unavailable · normal playback";
+                return true;
+            }
+            state.Applied=decision.Ppm;
+        }
+        item.QueueHealth+=$"\n{decision.State} · {decision.Ppm:+0;-0;0} ppm";
+        return true;
+    }
+
+    private void StopDriftTrial(string message)
+    {
+        try{_service.Stop();_managedSessionSource=null;SetIdleUi(message);}
+        catch(Exception ex){_driftActive=false;StatusText.Text=$"Could not stop corrected playback: {ex.Message}. Exit WaveSync.";}
     }
 
     protected override void OnClosed(EventArgs e)

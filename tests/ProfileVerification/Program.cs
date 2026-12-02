@@ -190,6 +190,21 @@ try
     bootStore.Save(new(1,"Music",false,null,null));
     Check(bootStore.Load()?.AutoPlay==false,"load-only preference");
     bootStore.Save(null);Check(bootStore.Load()==null,"startup preference removed");
+    var drift=new DriftController();
+    DriftDecision decision=new(0,"");
+    for(int i=0;i<=20;i++)decision=drift.Add(new(i*500,1,48000,2400,48000,0,0,0));
+    Check(decision.Ppm==0,"drift baseline nominal");
+    for(int i=21;i<=31;i++)decision=drift.Add(new(i*500,1,48000,3600,48000,0,0,0));
+    Check(decision.Ppm==25,"growing queue speeds up within slew");
+    for(int i=32;i<=200;i++)decision=drift.Add(new(i*500,1,48000,6000,48000,0,0,0));
+    Check(decision.Ppm==250,"positive correction cap");
+    Check(drift.Add(new(100500,1,48000,2400,48000,0,1,0)).Ppm==0,"fault restores nominal");
+    var shrink=new DriftController();
+    for(int i=0;i<=20;i++)shrink.Add(new(i*500,2,48000,4800,48000,0,0,0));
+    for(int i=21;i<=31;i++)decision=shrink.Add(new(i*500,2,48000,2400,48000,0,0,0));
+    Check(decision.Ppm==-25,"shrinking queue slows down");
+    Check(shrink.Add(new(16000,3,48000,2400,48000,0,0,0)).Ppm==0,"renderer replacement resets");
+    Check(shrink.Add(new(20000,3,48000,2400,48000,0,0,0)).Ppm==0,"sampling gap resets");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

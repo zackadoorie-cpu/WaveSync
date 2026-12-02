@@ -51,6 +51,8 @@ public:
     WaveSyncResult get_delay(const char* device_id, uint32_t* out_delay_ms);
     WaveSyncResult get_status(WaveSyncEngineStatus* status);
     WaveSyncResult get_output_health(const char* id,WaveSyncOutputHealth* health);
+    WaveSyncResult configure_drift(bool enabled);
+    WaveSyncResult set_output_rate_ppm(const char* id,uint64_t generation,uint32_t delay,uint64_t underruns,uint64_t overruns,int32_t ppm);
 
     void set_device_event_callback(WaveSyncDeviceEventCallback callback) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -105,6 +107,7 @@ private:
     std::mutex mutex_;
     std::atomic<bool> running_{false};
     bool initialized_ = false;
+    bool drift_enabled_ = false;
 
     // Deferred work — never do WASAPI Activate/Start on the IMMNotificationClient thread.
     std::mutex work_mutex_;

@@ -26,12 +26,13 @@ HRESULT OutputDevice::initialize(
     IMMDevice* device,
     const std::wstring& device_id,
     uint32_t capture_channels,
-    uint32_t capture_sample_rate
+    uint32_t capture_sample_rate, bool request_rate_adjust
 ) {
     if (!device) return E_POINTER;
     if (capture_channels == 0 || capture_sample_rate == 0) return E_INVALIDARG;
 
     device_id_ = device_id;
+    rate_adjust_enabled_=false;
 
     auto activate_client = [&]() -> HRESULT {
         if (audio_client_) {
@@ -75,16 +76,21 @@ HRESULT OutputDevice::initialize(
     }
 
     REFERENCE_TIME buffer_duration = 200000; // 20ms in 100ns units
-    hr = audio_client_->Initialize(
-        AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
-            AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
-            AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-        buffer_duration,
-        0,
-        &desired,
-        nullptr
-    );
+    const DWORD normal_flags=AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
+        AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    // RATEADJUST is opt-in. If the endpoint rejects it, recreate the client
+    // and try the original format/flags before the existing mix fallback.
+    if(request_rate_adjust) {
+        hr=audio_client_->Initialize(AUDCLNT_SHAREMODE_SHARED,normal_flags|0x00100000u,
+            buffer_duration,0,&desired,nullptr);
+        rate_adjust_enabled_=SUCCEEDED(hr);
+        if(FAILED(hr)){
+            hr=activate_client();
+            if(FAILED(hr)||!audio_client_)return hr;
+        }
+    }
+    if(!rate_adjust_enabled_)
+        hr=audio_client_->Initialize(AUDCLNT_SHAREMODE_SHARED,normal_flags,buffer_duration,0,&desired,nullptr);
 
     // Fallback: recreate client and use device mix format when rates already match
     if (FAILED(hr)) {
@@ -212,6 +218,18 @@ void OutputDevice::stop() {
     if (buffer_) {
         buffer_->reset();
     }
+}
+
+HRESULT OutputDevice::set_rate_ppm(int32_t ppm) {
+    if(!rate_adjust_enabled_||!audio_client_||!is_running()||ppm < -250||ppm > 250)return E_INVALIDARG;
+    IAudioClockAdjustment* adjust=nullptr;
+    auto hr=audio_client_->GetService(__uuidof(IAudioClockAdjustment),reinterpret_cast<void**>(&adjust));
+    if(FAILED(hr)||!adjust)return FAILED(hr)?hr:E_FAIL;
+    // Microsoft's API requires a non-real-time caller; acquire/release the
+    // interface on that same control thread, never on the render thread.
+    hr=adjust->SetSampleRate(static_cast<float>(sample_rate_*(1.0+ppm/1000000.0)));
+    adjust->Release();
+    return hr;
 }
 
 void OutputDevice::set_volume(float volume) {

@@ -268,6 +268,11 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_get_output_health", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int GetOutputHealth(nint engine,[MarshalAs(UnmanagedType.LPUTF8Str)] string id,out NativeOutputHealth health);
 
+    [DllImport(DllName, EntryPoint = "wavesync_configure_drift", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int ConfigureDrift(nint engine,int enabled);
+    [DllImport(DllName, EntryPoint = "wavesync_set_output_rate_ppm", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int SetOutputRatePpm(nint engine,[MarshalAs(UnmanagedType.LPUTF8Str)] string id,ulong generation,uint delay,ulong underruns,ulong overruns,int ppm);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]
