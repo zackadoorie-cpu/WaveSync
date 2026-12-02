@@ -22,6 +22,11 @@
         <ComboBox Name="SpeakerBox" DisplayMemberPath="Name" MinHeight="32" AutomationProperties.Name="Speaker endpoint"/>
         <Button Name="SpeakerBtn" Content="Play short test sound" Click="OnSpeakerTest" Padding="10,7" HorizontalAlignment="Left" Margin="0,8,0,0"/>
         <TextBlock Name="SpeakerResult" Text="No test sound played." TextWrapping="Wrap" Margin="0,7,0,0"/>
+        <Separator Margin="0,12,0,8"/>
+        <TextBlock Text="Experimental acoustic measurement" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Text="Select the physical microphone and speaker above. Keep the room quiet, microphone stationary, and device volume low. One chirp and a brief microphone capture estimate arrival relative to the test stream start. No delay changes." TextWrapping="Wrap" Margin="0,6,0,8"/>
+        <Button Name="MeasureBtn" Content="Measure acoustic arrival" Click="OnMeasure" Padding="10,7" HorizontalAlignment="Left"/>
+        <TextBlock Name="MeasureResult" Text="No measurement yet." TextWrapping="Wrap" Margin="0,7,0,0"/>
         <Button Name="DoneBtn" Content="Close" Click="OnDone" Padding="10,7" HorizontalAlignment="Right" Margin="0,14,0,0"/>
     </StackPanel></ScrollViewer>
 </Window>

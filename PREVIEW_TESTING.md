@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.12 — hardware test
+# WaveSync Enhanced 1.2.0-preview.13 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -46,3 +46,6 @@ The routing wizard offers an experimental Enable full speaker control button whe
 
 ## Preview 12 — routing recovery
 Before a confirmed managed switch, persist the current physical default by endpoint ID in a separate local recovery file. A restart or reopened wizard suggests that endpoint only when still active. Disconnected/changed devices require explicit selection. No automatic restoration or default changes at startup. If saving fails, automatic switching is refused and manual Windows Sound remains available. While a routing or microphone modal is open, tray start/exit cannot interrupt it, and routing setup is blocked during an update. Refresh endpoints before starting ordinary playback. Test restart while managed, device unplug/replug, unavailable saved output, restore, tray actions during wizard, and update interaction. Existing profiles remain separate.
+
+## Preview 13
+Stop regular playback, choose a physical mic and physical speaker in AutoSync diagnostics, lower volume, disable monitoring, pause other audio and confirm Measure acoustic arrival. Expect one quiet chirp and a diagnostic result or explicit rejection. Repeat at the same listening position; compare USB and Bluetooth, silence, mute, clipping, unsupported formats and disconnection. Verify microphone releases after completion/failure. No profiles or delays changed. Software start-relative timing is not full pipeline latency; CI tests synthetic inputs only.

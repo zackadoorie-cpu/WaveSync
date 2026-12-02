@@ -247,6 +247,15 @@ internal static class AudioEngineNative
     [DllImport(DllName, EntryPoint = "wavesync_test_speaker", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
     internal static extern int TestSpeaker([MarshalAs(UnmanagedType.LPWStr)] string id);
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct AcousticReport
+    {
+        public uint Accepted, LagSamples;
+        public double Score, CompetingScore, StartBracketMs;
+    }
+    [DllImport(DllName, EntryPoint = "wavesync_measure_speaker", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+    internal static extern int MeasureSpeaker([MarshalAs(UnmanagedType.LPWStr)] string speaker, [MarshalAs(UnmanagedType.LPWStr)] string microphone, out AcousticReport report);
+
     // ── Status ─────────────────────────────────────────────
 
     [DllImport(DllName, EntryPoint = "wavesync_get_status", CallingConvention = CallingConvention.Cdecl)]

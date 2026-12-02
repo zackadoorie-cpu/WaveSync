@@ -105,3 +105,7 @@ add_test(NAME MicMetricsTests COMMAND WaveSyncMicMetricsTests)
 add_executable(WaveSyncRenderProbeTests tests/render_probe_tests.cpp)
 target_include_directories(WaveSyncRenderProbeTests PRIVATE src)
 add_test(NAME RenderProbeTests COMMAND WaveSyncRenderProbeTests)
+
+add_executable(WaveSyncMeasurementWindowTests tests/measurement_window_tests.cpp)
+target_include_directories(WaveSyncMeasurementWindowTests PRIVATE src)
+add_test(NAME MeasurementWindowTests COMMAND WaveSyncMeasurementWindowTests)

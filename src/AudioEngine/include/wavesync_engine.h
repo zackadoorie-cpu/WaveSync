@@ -203,6 +203,12 @@ WAVESYNC_API WaveSyncResult wavesync_list_microphones(WaveSyncMicInfo* items, in
 WAVESYNC_API WaveSyncResult wavesync_check_microphone(const wchar_t* id, WaveSyncMicReport* report);
 /* Explicit isolated low-level speaker probe; call with normal playback stopped. */
 WAVESYNC_API WaveSyncResult wavesync_test_speaker(const wchar_t* id);
+/* Diagnostic only: relative to nominal software render start, not full engine latency. */
+typedef struct WaveSyncAcousticReport {
+    uint32_t accepted, lag_samples;
+    double score, competing_score, start_bracket_ms;
+} WaveSyncAcousticReport;
+WAVESYNC_API WaveSyncResult wavesync_measure_speaker(const wchar_t* speaker,const wchar_t* microphone,WaveSyncAcousticReport* report);
 
 /* ============================================================
  * Status & Diagnostics

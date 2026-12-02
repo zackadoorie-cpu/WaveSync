@@ -58,7 +58,7 @@ public partial class MicrophoneCheckWindow : Window
         finally { _busy = false; SetControls(true); }
     }
     private void SetControls(bool enabled) =>
-        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = enabled;
+        CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = enabled;
 
     private async void OnSpeakerTest(object sender, RoutedEventArgs e)
     {
@@ -74,6 +74,27 @@ public partial class MicrophoneCheckWindow : Window
                 $"Test failed ({code}). Check device connection and supported mix format. No settings changed.";
         }
         catch (Exception ex) { SpeakerResult.Text = $"Test failed: {ex.Message}"; }
+        finally { _busy = false; SetControls(true); }
+    }
+    private async void OnMeasure(object sender, RoutedEventArgs e)
+    {
+        if (_busy || SpeakerBox.SelectedItem is not SpeakerProbeTarget target || MicBox.SelectedItem is not AudioEngineNative.MicInfo mic)
+        { MeasureResult.Text = "Select a physical speaker and microphone."; return; }
+        if (mic.Name.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase) || mic.Name.Contains("Stereo Mix", StringComparison.OrdinalIgnoreCase))
+        { MeasureResult.Text = "Choose a physical microphone, not a loopback input."; return; }
+        if (System.Windows.MessageBox.Show($"Play one short chirp on {target.Name} and briefly capture {mic.Name}? Lower the device volume, pause other audio, and confirm monitoring is disabled. No recording is saved or sent.", "AutoSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _busy = true;
+        SetControls(false);
+        MeasureResult.Text = "Measuring… keep the room quiet.";
+        try
+        {
+            var result = await Task.Run(() => { var code = AudioEngineNative.MeasureSpeaker(target.Id,mic.Id,out var report); return (code,report); });
+            var r = result.report;
+            MeasureResult.Text = result.code != 0 ? $"Measurement unavailable ({result.code}). Check connection, format, microphone permission or packet continuity. No changes made." :
+                r.Accepted != 1 ? "No reliable chirp detected. Check that the selected speaker is audible, the mic is near the listening position and the room is quiet." :
+                $"Speaker: {target.Name}\nEstimated test-stream arrival: {r.LagSamples / 8.0:F1} ms\nCorrelation: {r.Score:F2} · Competing arrival: {r.CompetingScore:F2}\nSoftware start bracket: {r.StartBracketMs:F2} ms\nDiagnostic only: this is not calibrated full-engine latency. Repeat to assess stability. No delays changed.";
+        }
+        catch (Exception ex) { MeasureResult.Text = $"Measurement failed: {ex.Message}"; }
         finally { _busy = false; SetControls(true); }
     }
     private void OnDone(object sender, RoutedEventArgs e) => Close();
