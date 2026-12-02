@@ -13,6 +13,8 @@ public class TrayIconManager : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly MainWindow _mainWindow;
     private readonly ToolStripMenuItem _toggleSyncItem;
+    private readonly ToolStripMenuItem _profilesItem;
+    private readonly ContextMenuStrip _contextMenu;
     private bool _firstMinimizeShown = false;
 
     public TrayIconManager(MainWindow mainWindow)
@@ -52,7 +54,7 @@ public class TrayIconManager : IDisposable
         }
 
         // Context Menu
-        var contextMenu = new ContextMenuStrip();
+        var contextMenu = _contextMenu = new ContextMenuStrip();
 
         var openItem = new ToolStripMenuItem("Open WaveSync")
         {
@@ -62,6 +64,14 @@ public class TrayIconManager : IDisposable
 
         _toggleSyncItem = new ToolStripMenuItem("Start multi-output");
         _toggleSyncItem.Click += (s, e) => _mainWindow.ToggleSync();
+
+        _profilesItem = new ToolStripMenuItem("Saved profiles");
+        _profilesItem.DropDownOpening += (_,_) => RefreshProfileMenu();
+        contextMenu.Opening += (_,_) =>
+        {
+            _profilesItem.Enabled = _mainWindow.CanSwitchProfile;
+            if (_profilesItem.Enabled) RefreshProfileMenu();
+        };
 
         var aboutItem = new ToolStripMenuItem("About");
         aboutItem.Click += (s, e) =>
@@ -80,12 +90,12 @@ public class TrayIconManager : IDisposable
         var exitItem = new ToolStripMenuItem("Exit");
         exitItem.Click += (s, e) =>
         {
-            _notifyIcon.Visible = false;
             _mainWindow.ExitApplication();
         };
 
         contextMenu.Items.Add(openItem);
         contextMenu.Items.Add(_toggleSyncItem);
+        contextMenu.Items.Add(_profilesItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(aboutItem);
         contextMenu.Items.Add(exitItem);
@@ -100,6 +110,36 @@ public class TrayIconManager : IDisposable
                 ToggleWindow();
             }
         };
+    }
+
+    private void RefreshProfileMenu()
+    {
+        while (_profilesItem.DropDownItems.Count > 0)
+        {
+            var item = _profilesItem.DropDownItems[0];
+            _profilesItem.DropDownItems.RemoveAt(0);
+            item.Dispose();
+        }
+        try
+        {
+            var names = _mainWindow.GetTrayProfileNames();
+            if (names.Length == 0) _profilesItem.DropDownItems.Add(new ToolStripMenuItem("No saved profiles") { Enabled=false });
+            foreach (var name in names)
+            {
+                var item = new ToolStripMenuItem(TrayProfiles.MenuLabel(name));
+                item.Click += (_,_) => _mainWindow.LoadTrayProfile(name);
+                _profilesItem.DropDownItems.Add(item);
+            }
+        }
+        catch
+        {
+            _profilesItem.DropDownItems.Add(new ToolStripMenuItem("Profiles unavailable — open WaveSync") { Enabled=false });
+        }
+    }
+
+    internal void NotifyProfileLoaded(string notice)
+    {
+        _notifyIcon.ShowBalloonTip(3000,"WaveSync · profile",notice,ToolTipIcon.Info);
     }
 
     public void UpdateSyncState(bool isRunning)
@@ -150,5 +190,6 @@ public class TrayIconManager : IDisposable
     {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
+        _contextMenu.Dispose();
     }
 }
