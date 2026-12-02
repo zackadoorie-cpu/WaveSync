@@ -46,6 +46,8 @@
         <TextBlock Text="Uses stable test-stream arrivals for all outputs selected in the main window, including the physical Windows default in direct mode. This is a comparison, not a calibrated live delay. No settings are applied." TextWrapping="Wrap" Margin="0,6,0,8"/>
         <Button Name="PreviewDelayBtn" Content="Calculate delay suggestions" Click="OnPreviewDelay" Padding="10,7" HorizontalAlignment="Left"/>
         <TextBlock Name="DelayPreviewText" Text="Measure every participating speaker first." TextWrapping="Wrap" Margin="0,7,0,0"/>
+        <Button Name="TryDelayBtn" Content="Review and try managed delays…" Click="OnTryDelay" IsEnabled="False" Padding="10,7" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+        <TextBlock Text="Only a fresh managed-path preview can be tried. Review and confirm absolute delays before returning to the main window. Playback stays stopped. Undo is available in the main window for this application session; saved profiles are not changed." TextWrapping="Wrap" Foreground="#A6AEC8" Margin="0,6,0,0"/>
         <Button Name="DoneBtn" Content="Close" Click="OnDone" Padding="10,7" HorizontalAlignment="Right" Margin="0,14,0,0"/>
     </StackPanel></ScrollViewer>
 </Window>

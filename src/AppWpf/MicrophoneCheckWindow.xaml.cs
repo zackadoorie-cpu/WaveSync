@@ -16,12 +16,15 @@ public partial class MicrophoneCheckWindow : Window
     private readonly SpeakerProbeTarget[] _targets;
     private readonly Func<bool> _configurationUnchanged;
     private readonly string? _managedSource;
+    private readonly Func<DelayPreviewRow[], bool> _tryDelays;
+    private DelayPreviewRow[]? _pendingPreview;
     private readonly Dictionary<string, (string Name, AcousticSummary Summary)> _summaries = new(StringComparer.OrdinalIgnoreCase);
-    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers, Func<bool> configurationUnchanged, string? managedSource)
+    internal MicrophoneCheckWindow(SpeakerProbeTarget[] speakers, Func<bool> configurationUnchanged, string? managedSource, Func<DelayPreviewRow[], bool> tryDelays)
     {
         _targets = speakers;
         _configurationUnchanged = configurationUnchanged;
         _managedSource = managedSource;
+        _tryDelays = tryDelays;
         InitializeComponent();
         ManagedPathBox.IsEnabled = managedSource != null;
         PathHelpText.Text = managedSource != null
@@ -77,6 +80,7 @@ public partial class MicrophoneCheckWindow : Window
     {
         CheckBtn.IsEnabled = RefreshBtn.IsEnabled = DoneBtn.IsEnabled = MicBox.IsEnabled = SpeakerBox.IsEnabled = SpeakerBtn.IsEnabled = MeasureBtn.IsEnabled = RepeatBtn.IsEnabled = ClearSummaryBtn.IsEnabled = PreviewDelayBtn.IsEnabled = enabled;
         ManagedPathBox.IsEnabled = enabled && _managedSource != null;
+        TryDelayBtn.IsEnabled = enabled && _pendingPreview != null;
     }
 
     private async void OnSpeakerTest(object sender, RoutedEventArgs e)
@@ -116,8 +120,15 @@ public partial class MicrophoneCheckWindow : Window
         catch (Exception ex) { MeasureResult.Text = $"Measurement failed: {ex.Message}"; }
         finally { _busy = false; SetControls(true); }
     }
+    private void InvalidatePreview()
+    {
+        _pendingPreview = null;
+        TryDelayBtn.IsEnabled = false;
+    }
+
     private void ClearSummary()
     {
+        InvalidatePreview();
         _summaries.Clear();
         SummaryText.Text = "No stable results.";
         RepeatResult.Text = "No repeatability result yet.";
@@ -127,6 +138,7 @@ public partial class MicrophoneCheckWindow : Window
 
     private void UpdateSummary()
     {
+        InvalidatePreview();
         DelayPreviewText.Text = "Measurements changed. Recalculate the preview.";
         SummaryText.Text = _summaries.Count == 0 ? "No stable results." :
             string.Join("\n", _summaries.Values.OrderBy(v => v.Summary.MedianMs).Select(v =>
@@ -206,6 +218,7 @@ public partial class MicrophoneCheckWindow : Window
     private void OnPreviewDelay(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+        InvalidatePreview();
         if (!_configurationUnchanged())
         {
             ClearSummary();
@@ -225,9 +238,34 @@ public partial class MicrophoneCheckWindow : Window
             return;
         }
         var plan = DelayPreview.Build(participants.Select(d => new DelayPreviewInput(d.Id, d.Name, d.Direct, _summaries[d.Id].Summary.MedianMs)).ToArray());
+        if (plan.Error == null && ManagedPathBox.IsChecked == true && _managedSource != null && plan.Rows.All(d => !d.Direct))
+        {
+            _pendingPreview = plan.Rows;
+            TryDelayBtn.IsEnabled = true;
+        }
         DelayPreviewText.Text = plan.Error ?? (string.Join("\n", plan.Rows.Select(d =>
             $"{d.Name}: {d.ArrivalMs:F1} ms arrival → {(d.Direct ? "direct (fixed)" : $"+{d.ExtraDelayMs} ms")}")) +
             (ManagedPathBox.IsChecked == true ? "\n\nManaged single-output baseline, zero extra delay and DSP bypassed." : "\n\nIsolated test-stream comparison.") + "\nAbsolute extra-delay estimates, not increments. Normal concurrent playback and DSP may change timing. No settings applied.");
+    }
+
+    private void OnTryDelay(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _pendingPreview == null || ManagedPathBox.IsChecked != true || _managedSource == null) return;
+        if (!_configurationUnchanged())
+        {
+            ClearSummary();
+            DelayPreviewText.Text = "Playback configuration changed. Reopen diagnostics and remeasure.";
+            return;
+        }
+        try
+        {
+            if (_tryDelays(_pendingPreview)) Close();
+        }
+        catch (Exception ex)
+        {
+            InvalidatePreview();
+            DelayPreviewText.Text = $"Delay trial refused: {ex.Message}. Recalculate before retrying.";
+        }
     }
 
     private void OnDone(object sender, RoutedEventArgs e) => Close();

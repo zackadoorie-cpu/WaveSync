@@ -117,6 +117,16 @@ try
     Check(DelayPreview.Build([fastSpeaker]).Error!=null,"incomplete comparison");
     Check(DelayPreview.Build([fastSpeaker,slowSpeaker with { ArrivalMs=double.NaN }]).Error!=null,"invalid arrival");
     Check(DelayPreview.Build([fastSpeaker with { Direct=true },slowSpeaker with { Direct=true }]).Error!=null,"ambiguous direct sources");
+    TrialDelayState[] currentTrial = [new("usb","Logitech",23),new("bt","Lenovo",12),new("hdmi","Monitor",7)];
+    var receipt = CalibrationTrial.Prepare("cable",currentTrial,delayPreview.Rows);
+    Check(CalibrationTrial.Matches(receipt,"CABLE",currentTrial,false),"trial snapshot");
+    var appliedTrial = receipt.Changes.Select(d=>new TrialDelayState(d.Id,d.Name,d.After)).ToArray();
+    Check(CalibrationTrial.Matches(receipt,"cable",appliedTrial,true),"verified applied values");
+    Check(!CalibrationTrial.Matches(receipt,"other",appliedTrial,true),"changed source rejects undo");
+    Check(!CalibrationTrial.Matches(receipt,"cable",appliedTrial.Take(2).ToArray(),true),"missing endpoint rejects undo");
+    Check(!CalibrationTrial.Matches(receipt,"cable",appliedTrial.Select(d=>d.Id=="usb"?d with { DelayMs=d.DelayMs+1 }:d).ToArray(),true),"later edit rejects undo");
+    try { CalibrationTrial.Prepare("cable",currentTrial,delayPreview.Rows.Select(d=>d with { Direct=true }).ToArray()); throw new Exception("direct trial accepted"); } catch(InvalidOperationException) {}
+    try { CalibrationTrial.Prepare("cable",currentTrial,delayPreview.Rows.Select(d=>d with { ExtraDelayMs=501 }).ToArray()); throw new Exception("invalid trial accepted"); } catch(InvalidOperationException) {}
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
