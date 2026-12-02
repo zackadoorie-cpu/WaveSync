@@ -134,8 +134,17 @@ public partial class MainWindow : Window
     private void OnStartupSettings(object sender,RoutedEventArgs e)
     {
         if(!CanSwitchProfile)return;
-        var dialog=new StartupSettingsWindow { Owner=this };
-        if(dialog.ShowDialog()==true)StatusText.Text="Windows startup preference saved.";
+        _profileSwitchOpen=true;
+        try
+        {
+            if(!LoadDevices())return;
+            var source=Devices.SingleOrDefault(d=>d.IsDefault);
+            var dialog=new StartupSettingsWindow(_profiles.Load().ToArray(),source?.Id,source?.IsVirtualCable??false,
+                Devices.Where(d=>!d.IsVirtualCable).Select(d=>d.Id).ToArray()) { Owner=this };
+            if(dialog.ShowDialog()==true)StatusText.Text="Windows startup preference saved.";
+        }
+        catch(Exception ex){MessageBox.Show(ex.Message,"Startup settings",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        finally{_profileSwitchOpen=false;}
     }
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
@@ -167,7 +176,23 @@ public partial class MainWindow : Window
 
     private void OnLoadProfile(object sender, RoutedEventArgs e) => LoadSavedProfile(ProfileBox.Text.Trim(), fromTray: false);
 
-    private void LoadSavedProfile(string name, bool fromTray)
+    internal void RestoreStartupProfile()
+    {
+        try
+        {
+            if(!StartupCommand.TryRead(WindowsStartup.Read(),out var exe,out _)||
+               !string.Equals(exe,WindowsStartup.CurrentExe,StringComparison.OrdinalIgnoreCase))return;
+            var preference=StartupProfileStore.Local().Load();
+            if(preference!=null)LoadSavedProfile(preference.ProfileName,false,preference);
+        }
+        catch(Exception ex)
+        {
+            StatusText.Text=$"Startup profile unavailable: {ex.Message}";
+            _trayManager.NotifyProfileLoaded(StatusText.Text);
+        }
+    }
+
+    private void LoadSavedProfile(string name, bool fromTray, StartupProfilePreference? startup=null)
     {
         if (!CanSwitchProfile) return;
         _profileSwitchOpen = true;
@@ -226,7 +251,15 @@ public partial class MainWindow : Window
                 : $"Loaded {p.Name}: {requested} enabled; {missing} selected device(s) missing.";
             StatusText.Text = notice + (resume ? " Resuming…" : " WaveSync stopped.");
             success = true;
-            if (conflict != null)
+            if(startup!=null)
+            {
+                var reason=StartupProfilePolicy.BlockReason(startup,p,source?.Id,source?.IsVirtualCable??false,available);
+                resume=reason==null;
+                if(resume){resumeSource=source!.Id;resumeIds=StartupProfilePolicy.Requested(p);}
+                else notice+=" "+reason;
+                StatusText.Text=notice;
+            }
+            if (conflict != null && startup==null)
             {
                 openRouting = MessageBox.Show($"The profile excludes {conflict.Name}, but Windows currently plays it directly. Saved selection retained. Open routing setup to enable full speaker control?", "Profile routing", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes;
             }
@@ -234,7 +267,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             resume = false;
-            MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if(startup==null)MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else {StatusText.Text=$"Startup profile not loaded: {ex.Message}";_trayManager.NotifyProfileLoaded(StatusText.Text);}
         }
         finally { _profileSwitchOpen = false; }
         if (openRouting) { _trayManager.ShowWindow(); OnManagedRouting(this,new RoutedEventArgs()); }
@@ -243,11 +277,11 @@ public partial class MainWindow : Window
         {
             // Reuse the existing start path including its managed-routing
             // confirmation; no separate native or tray-only playback path.
-            TogglePlayback(resumeSource,resumeIds);
+            TogglePlayback(resumeSource,resumeIds,unattended:startup!=null);
             notice += _service.IsRunning ? " Playback resumed." : " Playback remains stopped.";
         }
         else notice += " WaveSync remains stopped.";
-        if (fromTray) _trayManager.NotifyProfileLoaded(notice);
+        if (fromTray||startup!=null) _trayManager.NotifyProfileLoaded(notice);
     }
 
     private void OnDeleteProfile(object sender, RoutedEventArgs e)
@@ -625,7 +659,7 @@ public partial class MainWindow : Window
 
     private void OnActionClick(object sender, RoutedEventArgs e) => TogglePlayback();
 
-    private void TogglePlayback(string? expectedSource = null,string[]? expectedIds = null)
+    private void TogglePlayback(string? expectedSource = null,string[]? expectedIds = null,bool unattended=false)
     {
         if (_microphoneCheckOpen || _routingSetupOpen || _checkingUpdate || _profileSwitchOpen || _isExiting) return;
         try
@@ -635,6 +669,8 @@ public partial class MainWindow : Window
                 if (!LoadDevices()) return;
                 var source = Devices.FirstOrDefault(d => d.IsDefault);
                 if (source == null) throw new InvalidOperationException("No Windows default playback source found. Refresh devices.");
+                if(unattended&&(source.IsVirtualCable||expectedIds==null||!string.Equals(source.Id,expectedSource,StringComparison.OrdinalIgnoreCase)||!Devices.Where(d=>!d.IsVirtualCable&&d.RequestedSelected).Select(d=>d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(expectedIds)))
+                    throw new InvalidOperationException("Startup routing or speakers changed. Start manually.");
                 if (ProfileSelection.DirectConflict(source.IsDefault,source.IsVirtualCable,source.RequestedSelected))
                 {
                     MessageBox.Show("The current profile excludes the Windows default speaker, which WaveSync cannot silence in direct mode. Enable managed routing or change the Windows default to a requested speaker.", "Profile routing", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -652,7 +688,7 @@ public partial class MainWindow : Window
                     if (!LoadDevices()) return;
                     source = Devices.SingleOrDefault(d=>d.IsDefault);
                     var actual = Devices.Where(d=>!d.IsVirtualCable&&d.RequestedSelected).Select(d=>d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    if (source == null || !string.Equals(source.Id,expectedSource,StringComparison.OrdinalIgnoreCase) || !actual.SetEquals(expectedIds))
+                    if (source == null || (unattended&&source.IsVirtualCable) || !string.Equals(source.Id,expectedSource,StringComparison.OrdinalIgnoreCase) || !actual.SetEquals(expectedIds))
                         throw new InvalidOperationException("Routing or saved speaker availability changed. Playback remains stopped.");
                     selected = Devices.Where(d=>d.IsSecondary&&d.IsSelected).ToList();
                 }
@@ -693,7 +729,13 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "WaveSync", MessageBoxButton.OK, MessageBoxImage.Error);
+            if(unattended)
+            {
+                try{_service.Stop();_managedSessionSource=null;SetIdleUi("Automatic streaming unavailable: "+ex.Message);}
+                catch{StatusText.Text="Startup playback cleanup failed. Open WaveSync to inspect playback.";}
+                _trayManager.NotifyProfileLoaded(StatusText.Text);
+            }
+            else MessageBox.Show(ex.Message, "WaveSync", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

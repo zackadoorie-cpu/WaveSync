@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.22 — hardware test
+# WaveSync Enhanced 1.2.0-preview.23 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -76,3 +76,6 @@ During ordinary playback, each selected managed renderer shows approximate softw
 
 ## Preview 22 — Windows startup
 Startup settings lets the current user explicitly register/remove one HKCU Run entry and choose normal window or tray-only launch. Disabled by default; no automatic playback, mic use, profile load or routing changes. Windows Startup Apps approval is separate and not overridden. The app uses a per-session mutex to avoid duplicate instances among versions with this feature. Updates launched through this version use a bounded handoff wait and retarget only the existing recognized startup entry for the running executable, preserving minimized preference. If migration fails, reapply Startup settings in the new version. Test enabling/disabling, paths with spaces, sign out/in, visible/tray-only launch, tray exit, duplicate launch, side-by-side updates, and Windows Startup Apps disable. CI tests command formatting and builds, not actual sign-in or registry changes.
+
+## Preview 23 — startup profiles
+Optional named saved profile loads only on a registered Windows startup invocation, not manual launches or update handoff. Auto-play is separate explicit authorization, direct mode only, with same default, exact profile fingerprint and all selected active endpoints. No automatic route or system volume change; managed routing always loads idle and requires manual confirmation. No retry loop if devices are not ready. Changed/deleted profile or missing speaker blocks unattended playback; tray notification explains. Changing settings clears old autoplay authorization before updating registration and persisting new preference; partial save failure is reported. Test sign-in with visible/tray-only, load only, direct autoplay, missing Bluetooth, changed profile/default, managed mode and disabling startup. CI verifies preference and policy, not actual Windows sign-in/audio.

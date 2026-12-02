@@ -175,6 +175,21 @@ try
     Check(!StartupCommand.TryRead(startupCommand+" --unexpected",out _,out _),"unknown arguments rejected");
     Check(!StartupCommand.TryRead("unquoted.exe --startup",out _,out _),"unquoted command rejected");
     try { StartupCommand.Build("WaveSyncEnhanced.exe",true);throw new Exception("relative startup accepted"); } catch(ArgumentException) {}
+    var bootStore=new StartupProfileStore(Path.Combine(root,"startup-profile.json"));
+    var bootProfile=new SpeakerProfile("Music",[onlyUsb,offBt with { Selected=true }]);
+    var bootPref=new StartupProfilePreference(1,"Music",true,"bt",StartupProfilePolicy.Fingerprint(bootProfile));
+    Check(bootStore.Load()==null,"startup profile opt-in only");
+    bootStore.Save(bootPref);
+    Check(bootStore.Load()==bootPref,"startup preference persistence");
+    Check(StartupProfilePolicy.BlockReason(bootPref,bootProfile,"bt",false,["usb","bt"])==null,"authorized direct startup");
+    Check(StartupProfilePolicy.BlockReason(bootPref,bootProfile,"bt",true,["usb","bt"])!=null,"managed startup requires manual confirmation");
+    Check(StartupProfilePolicy.BlockReason(bootPref,bootProfile,"usb",false,["usb","bt"])!=null,"changed default blocks streaming");
+    Check(StartupProfilePolicy.BlockReason(bootPref,bootProfile,"bt",false,["bt"])!=null,"missing output blocks streaming");
+    Check(StartupProfilePolicy.BlockReason(bootPref,bootProfile with { Devices=[onlyUsb with { BassDb=5 },offBt with { Selected=true }] },"bt",false,["usb","bt"])!=null,"changed enhancement requires renewed authorization");
+    Check(StartupProfilePolicy.Fingerprint(bootProfile)==StartupProfilePolicy.Fingerprint(bootProfile with { Devices=bootProfile.Devices.Reverse().ToArray() }),"stable endpoint order fingerprint");
+    bootStore.Save(new(1,"Music",false,null,null));
+    Check(bootStore.Load()?.AutoPlay==false,"load-only preference");
+    bootStore.Save(null);Check(bootStore.Load()==null,"startup preference removed");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
