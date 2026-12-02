@@ -1,0 +1,17 @@
+# AutoSync — calibration foundation (issue #4)
+
+This change adds a standalone offline acoustic timing estimator, not microphone capture, audio playback, or automatic application of delays. No user-facing version bump until end-to-end integration exists.
+
+## Algorithm
+- 100 ms tapered chirp, 600–2600 Hz, analyzed at 8 kHz mono.
+- Search bounded to 2 seconds using normalized, mean-removed correlation; polarity invariant.
+- Reject silence, noise, clipped or non-finite input, and competing distinct arrival peaks.
+- Require 3–7 confident measurements with no more than 12 ms spread; median arrival.
+- Align to latest arrival, never negative delay, reject plans over the engine's 500 ms cap.
+- In ordinary direct mode, the direct device cannot be delayed; reject if it would need more than 2 ms compensation.
+
+## Next integration gate
+Explicit opt-in microphone selection and permission; no capture or test sound at startup. Stop normal streaming, snapshot selected devices, profiles, volume and delay. Test one speaker at a time at a low fixed playback level; no automatic volume increase. Disable DSP and existing extra delays only for calibration; use playback and capture timestamps on a common monotonic time base (including device position and discontinuity checks), resample to 8 kHz. Reject unreliable timestamps, interruptions, unsupported formats, or an endpoint change. Keep audio samples in memory only and discard on completion/cancel. Never monitor the mic to a speaker. Offer measured delay preview and explicit apply while stopped; restore previous settings if cancelled or failed. Re-test actual USB, Bluetooth and HDMI, including reconnect and clock drift. Relative arrivals include acoustic travel time at the microphone position, not just device latency; no guarantee of zero echo at other positions.
+
+## Test coverage
+Known lags and polarity, noise, silence, clipping, ambiguity, weak reflection, repeatability, invalid bounds, direct-output limits and 500 ms delay cap. No hardware measurement claims from synthetic tests.
