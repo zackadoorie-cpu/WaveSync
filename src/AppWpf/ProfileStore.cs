@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace WaveSync.Wpf;
 
-public sealed record ProfileDevice(string Id, string Name, bool Selected, double Volume, double Delay, int HighPassHz = 0, bool Protect = false, int BassDb = 0, int MidDb = 0, int TrebleDb = 0, bool EqEnabled = false, int DynamicsMode = 0);
+public sealed record ProfileDevice(string Id, string Name, bool Selected, double Volume, double Delay, int HighPassHz = 0, bool Protect = false, int BassDb = 0, int MidDb = 0, int TrebleDb = 0, bool EqEnabled = false, int DynamicsMode = 0, bool Leveling = false);
 public sealed record SpeakerProfile(string Name, ProfileDevice[] Devices);
 public sealed record ProfileDocument(int Version, SpeakerProfile[] Profiles);
 

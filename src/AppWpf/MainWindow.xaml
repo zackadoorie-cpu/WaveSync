@@ -340,6 +340,7 @@
                                             <ComboBoxItem Content="Night"/>
                                         </ComboBox>
                                     </Grid>
+                                    <CheckBox Content="Smart loudness" IsChecked="{Binding Leveling, Mode=OneWay}" IsEnabled="{Binding IsSecondary}" Click="OnLevelingChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Slow RMS leveling reduces loud sustained audio, never boosts quiet sounds. Off is bypass."/>
                                     <CheckBox Content="Clip guard" IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}" Click="OnFilterChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Optional digital full-scale clamp, not physical speaker protection."/>
                                 </StackPanel>
                             </Grid>

@@ -26,6 +26,7 @@
 #include "../dsp/speaker_filter.h"
 #include "../dsp/tone_eq.h"
 #include "../dsp/dynamics.h"
+#include "../dsp/loudness_leveler.h"
 
 namespace wavesync {
 
@@ -63,6 +64,7 @@ public:
     void set_volume(float volume);
     float get_volume() const { return volume_.load(std::memory_order_relaxed); }
 
+    void set_leveling(bool enabled) noexcept;
     void set_dynamics(uint32_t mode) noexcept;
     void set_eq(dsp::ToneSettings settings) noexcept;
     void set_filter(uint32_t cutoff_hz, bool protect) noexcept;
@@ -89,6 +91,7 @@ private:
     std::atomic<uint32_t> delay_ms_{0};
     std::atomic<uint32_t> filter_config_{0};
     std::atomic<uint32_t> dynamics_mode_{0};
+    std::atomic<bool> leveling_{false};
     std::atomic<uint32_t> eq_config_{dsp::ToneSettings{}.pack()};
 
     uint32_t sample_rate_ = 48000;
