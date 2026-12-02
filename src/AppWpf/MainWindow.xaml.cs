@@ -2,6 +2,8 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -33,6 +35,10 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _telemetryTimer;
     private readonly TrayIconManager _trayManager;
     private bool _isExiting;
+    private bool _loadingDevices;
+    private bool _profileLoaded;
+    private readonly Dictionary<string, ProfileDevice> _deviceMemory = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ProfileStore _profiles = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveSyncEnhanced", "profiles.json"));
 
     public ObservableCollection<DeviceItem> Devices { get; } = [];
 
@@ -95,6 +101,72 @@ public partial class MainWindow : Window
         };
 
         LoadDevices();
+        try { RefreshProfileNames(); }
+        catch (Exception ex) { StatusText.Text = $"Profiles unavailable: {ex.Message}"; }
+    }
+
+    private void RefreshProfileNames(string? selected = null)
+    {
+        ProfileBox.ItemsSource = _profiles.Load().Select(p => p.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        ProfileBox.Text = selected ?? "";
+    }
+
+    private void RememberDevices()
+    {
+        foreach (var d in Devices)
+            _deviceMemory[d.Id] = new ProfileDevice(d.Id, d.Name, d.IsSelected, d.VolumePercent, d.DelayMs);
+    }
+
+    private void OnSaveProfile(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var name = ProfileBox.Text.Trim();
+            var old = _profiles.Load().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (old != null && MessageBox.Show($"Replace profile {old.Name}?", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            RememberDevices();
+            var saved = new Dictionary<string, ProfileDevice>(StringComparer.OrdinalIgnoreCase);
+            if (old != null) foreach (var d in old.Devices) saved[d.Id] = d;
+            foreach (var d in _deviceMemory.Values) saved[d.Id] = d;
+            _profiles.Save(new SpeakerProfile(name, saved.Values.ToArray()));
+            RefreshProfileNames(name);
+            StatusText.Text = $"Saved profile: {name}";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not saved", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void OnLoadProfile(object sender, RoutedEventArgs e)
+    {
+        if (_service.IsRunning)
+        {
+            MessageBox.Show("Stop multi-output before loading a profile.", "WaveSync", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            var p = _profiles.Load().FirstOrDefault(p => string.Equals(p.Name, ProfileBox.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (p == null) throw new InvalidOperationException("Choose an existing profile.");
+            _deviceMemory.Clear();
+            foreach (var d in p.Devices) _deviceMemory[d.Id] = d;
+            _profileLoaded = true;
+            LoadDevices(remember: false);
+            var available = Devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missing = p.Devices.Count(d => d.Selected && !available.Contains(d.Id));
+            StatusText.Text = $"Loaded {p.Name}. {missing} selected device(s) missing. Start when ready.";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not loaded", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void OnDeleteProfile(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var name = ProfileBox.Text.Trim();
+            if (MessageBox.Show($"Delete profile {name}?", "WaveSync", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _profiles.Delete(name);
+            RefreshProfileNames();
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Profile not deleted", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void SetIdleUi(string status)
@@ -118,24 +190,23 @@ public partial class MainWindow : Window
         StatusText.Foreground = ActiveTextBrush;
     }
 
-    private void LoadDevices()
+    private void LoadDevices(bool remember = true)
     {
+        _loadingDevices = true;
         try
         {
             _service.RefreshDevices();
             var list = _service.GetDevices();
 
-            var prevDevices = Devices.ToDictionary(d => d.Id, d => (d.IsSelected, d.VolumePercent, d.DelayMs));
+            if (remember) RememberDevices();
 
             Devices.Clear();
             foreach (var dev in list)
             {
-                bool isSelected = prevDevices.TryGetValue(dev.Id, out var prev)
-                    ? prev.IsSelected
-                    : (dev.IsDefault || Devices.Count < 2);
-
-                double vol = prevDevices.TryGetValue(dev.Id, out prev) ? prev.VolumePercent : 100;
-                double delay = prevDevices.TryGetValue(dev.Id, out prev) ? prev.DelayMs : 0;
+                bool known = _deviceMemory.TryGetValue(dev.Id, out var prev);
+                bool isSelected = known ? prev!.Selected : (!_profileLoaded && (dev.IsDefault || Devices.Count < 2));
+                double vol = known ? prev!.Volume : 100;
+                double delay = known ? prev!.Delay : 0;
 
                 Devices.Add(new DeviceItem
                 {
@@ -161,13 +232,14 @@ public partial class MainWindow : Window
             StatusText.Text = $"Error: {ex.Message}";
             StatusText.Foreground = DangerBrush;
         }
+        finally { _loadingDevices = false; }
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
 
     private void OnDeviceSelectionChanged(object sender, RoutedEventArgs e)
     {
-        if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
             if (item.IsSelected)
             {
@@ -184,17 +256,17 @@ public partial class MainWindow : Window
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
-            _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
+            if (item.IsSelected && item.IsSecondary) _service.SetVolume(item.Id, (float)(e.NewValue / 100.0));
         }
     }
 
     private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
         {
-            _service.SetDelay(item.Id, (uint)Math.Round(e.NewValue));
+            if (item.IsSelected && item.IsSecondary) _service.SetDelay(item.Id, (uint)Math.Round(e.NewValue));
         }
     }
 
@@ -293,6 +365,8 @@ public class DeviceItem : INotifyPropertyChanged
     public required string Id { get; set; }
     public required string Name { get; set; }
     public bool IsDefault { get; set; }
+
+    public bool IsSecondary => !IsDefault;
 
     public string RoleLabel => IsDefault ? "Default playback" : "Secondary output";
 
