@@ -218,6 +218,10 @@ void OutputDevice::set_volume(float volume) {
     volume_.store(std::clamp(volume, 0.0f, 1.0f), std::memory_order_release);
 }
 
+void OutputDevice::set_eq(dsp::ToneSettings settings) noexcept {
+    eq_config_.store(settings.pack(), std::memory_order_release);
+}
+
 void OutputDevice::set_filter(uint32_t cutoff_hz, bool protect) noexcept {
     filter_config_.store(std::min(cutoff_hz, 500u) | (protect ? 0x10000u : 0u), std::memory_order_release);
 }
@@ -250,6 +254,8 @@ void OutputDevice::render_thread_func() {
     std::vector<float> read_buffer(buffer_frames_ * channels_ + 1024, 0.0f);
 
     dsp::SpeakerFilter filter;
+    dsp::ToneEq eq;
+    uint32_t applied_eq = dsp::ToneSettings{}.pack();
     uint32_t applied_filter = 0;
     const bool filter_supported = sample_rate_ >= 8000 && sample_rate_ <= 384000 && channels_ > 0 && channels_ <= 32;
 
@@ -274,6 +280,7 @@ void OutputDevice::render_thread_func() {
 
         if (frames_read == 0) {
             filter.reset();
+            eq.reset();
             render_client_->ReleaseBuffer(frames_needed, AUDCLNT_BUFFERFLAGS_SILENT);
             underruns_.fetch_add(1, std::memory_order_relaxed);
             continue;
@@ -285,6 +292,12 @@ void OutputDevice::render_thread_func() {
             filter.configure(sample_rate_, channels_, requested & 0xffffu, (requested & 0x10000u) != 0);
             applied_filter = requested;
         }
+        const uint32_t requested_eq = eq_config_.load(std::memory_order_acquire);
+        if (filter_supported && requested_eq != applied_eq) {
+            eq.configure(sample_rate_, channels_, dsp::ToneSettings::unpack(requested_eq));
+            applied_eq = requested_eq;
+        }
+        if (filter_supported) eq.process(read_buffer.data(), frames_read);
         if (filter_supported && applied_filter != 0)
             filter.process(read_buffer.data(), frames_read);
 

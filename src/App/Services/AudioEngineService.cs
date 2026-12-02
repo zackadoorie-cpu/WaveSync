@@ -115,6 +115,12 @@ public class AudioEngineService : IAudioEngineService
         ThrowIfError(result, "Failed to set volume");
     }
 
+    public void SetEq(string deviceId, int bass, int mid, int treble, bool enabled)
+    {
+        EnsureNotDisposed();
+        ThrowIfError(AudioEngineNative.SetEq(_engine, deviceId, bass, mid, treble, enabled ? 1 : 0), "Failed to set speaker EQ");
+    }
+
     public void SetFilter(string deviceId, uint cutoffHz, bool protect)
     {
         EnsureNotDisposed();

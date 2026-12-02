@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.3 — hardware test
+# WaveSync Enhanced 1.2.0-preview.4 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -19,3 +19,6 @@ CI verifies compilation and deterministic persistence/native ring buffer tests, 
 
 ## Preview 3 checks
 Start with all filters off and verify original playback. Set Logitech bass cut to 100 or 150 Hz, monitor to 150–200 Hz if desired, at a modest volume. Compare by returning to 0. Clip guard optional, not hardware protection. Save/reload profiles; reconnect and test playback. Default endpoint remains unfiltered. Report clicks, dropouts, missing outputs or unexpected changes.
+
+## Preview 4
+Expand Tone EQ on a secondary output. Enable and adjust bass, mid and treble (-6 to +6 dB). Disable EQ for exact EQ bypass; bass cut and clip guard are separate. Boosts reserve automatic headroom and may sound quieter. Save/load, reconnect, compare flat and bypass. Changes may cause a short transient; report clicks or dropouts. Default endpoint is not processed.

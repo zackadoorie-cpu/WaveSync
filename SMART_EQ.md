@@ -10,3 +10,6 @@ This branch adds a standalone, allocation-free-in-processing speaker filter and 
 
 ## Preview 3 integration
 Optional per-secondary output bass cut and clip guard are now wired to the render thread. Atomic settings, fixed channel state, default-off behavior, profile persistence, and reconnect restoration. Changing cutoff resets filter history; may produce a transient. Direct playback excluded. No AI or room measurement in this patch.
+
+## Preview 4 — three-band tone EQ
+Independent broad peaking filters centered at 120 Hz, 1 kHz and up to 6 kHz (limited at low sample rates). +/-6 dB, conservative automatic boost headroom, atomic configuration, exact bypass and flat state, per-device profile persistence. No AI. Test and tune at moderate volume; default endpoint bypass remains.

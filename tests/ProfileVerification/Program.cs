@@ -39,7 +39,7 @@ try
     Check(ReleaseUpdater.Compare("1.3.0-preview.1", "1.2.9") > 0, "Core version order");
     Check(ReleaseUpdater.ParseVersion("v1.2.0-preview.2/evil") == null, "Unsafe version rejected");
     Check(ReleaseUpdater.ParseVersion("v1.2.0-beta") == null, "Unknown channel rejected");
-    var filtered = new ProfileDevice("filter", "Small speaker", true, 42, 17, 150, true);
+    var filtered = new ProfileDevice("filter", "Small speaker", true, 42, 17, 150, true, -2, 3, 1, true);
     // Restore a valid document after the corruption checks above.
     File.Delete(path);
     store.Save(new("Filtered", [filtered]));
@@ -47,7 +47,8 @@ try
     Reject(() => store.Save(new("BadFilter", [filtered with { HighPassHz = 501 }])));
     File.WriteAllText(path, "{\"Version\":1,\"Profiles\":[{\"Name\":\"Legacy\",\"Devices\":[{\"Id\":\"usb\",\"Name\":\"Speaker\",\"Selected\":true,\"Volume\":30,\"Delay\":10}]}]}");
     var legacy = store.Load().Single().Devices.Single();
-    Check(legacy.HighPassHz == 0 && !legacy.Protect, "Legacy defaults to exact bypass");
+    Check(legacy.HighPassHz == 0 && !legacy.Protect && !legacy.EqEnabled && legacy.BassDb == 0 && legacy.MidDb == 0 && legacy.TrebleDb == 0, "Legacy defaults to exact bypass");
+    Reject(() => store.Save(new("BadEQ", [filtered with { BassDb = 7 }])));
     Console.WriteLine("Profile store, DSP settings and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
