@@ -1,0 +1,68 @@
+name: Enhanced installer verification
+on:
+  push:
+    branches: ['feature/preview30-installer']
+    paths:
+      - 'installer/WaveSyncEnhanced.iss'
+      - 'installer/VerifyEnhancedInstaller.ps1'
+      - '.github/workflows/installer-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      VERSION: 1.2.0-preview.30
+      # Exact artifact from the successful Preview 30 Windows verification run.
+      PAYLOAD_ARTIFACT: '17375176337'
+      PAYLOAD_SHA256: '894ba19a5a67a74d32ae31f8f33203af2fe8ad72c1bc50137e8cea024d3ef471'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify exact tested Preview 30 ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'verified-portable.zip'
+          $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:PAYLOAD_ARTIFACT/zip"
+          Invoke-WebRequest -Uri $uri -Headers @{Authorization="Bearer $env:GH_TOKEN"; Accept="application/vnd.github+json"} -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:PAYLOAD_SHA256) { throw 'Verified portable ZIP hash mismatch' }
+          $payload = Join-Path $env:RUNNER_TEMP 'verified-payload'
+          Expand-Archive -LiteralPath $archive -DestinationPath $payload
+          if (!(Test-Path (Join-Path $payload 'WaveSyncEnhanced.exe'))) { throw 'Missing EXE' }
+          if (!(Test-Path (Join-Path $payload 'WaveSyncEngine.dll'))) { throw 'Missing audio engine' }
+          if (!(Get-Content (Join-Path $payload 'WaveSyncEnhanced.deps.json') -Raw).Contains($env:VERSION)) { throw 'Incorrect package version' }
+      - name: Compile offline installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $compiler)) {
+            $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if (!$command) { throw 'Inno Setup is not installed on this runner' }
+            $compiler = $command.Source
+          }
+          $payload = Join-Path $env:RUNNER_TEMP 'verified-payload'
+          $output = Join-Path $env:RUNNER_TEMP 'enhanced-installer'
+          New-Item -ItemType Directory $output -Force | Out-Null
+          & $compiler "/DPayloadDir=$payload" "/DOutputFolder=$output" "/DAppVersionText=$env:VERSION" 'installer/WaveSyncEnhanced.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          $setup = Join-Path $output "WaveSyncEnhanced-$env:VERSION-win-x64-Setup.exe"
+          if (!(Test-Path $setup) -or (Get-Item $setup).Length -lt 10MB) { throw 'Installer payload missing' }
+          (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content "$setup.sha256" -Encoding ascii
+      - name: Verify install, repair, uninstall and byte-identical payload
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'enhanced-installer'
+          $setup = Join-Path $output "WaveSyncEnhanced-$env:VERSION-win-x64-Setup.exe"
+          ./installer/VerifyEnhancedInstaller.ps1 -Installer $setup -Payload (Join-Path $env:RUNNER_TEMP 'verified-payload') -Version $env:VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WaveSyncEnhanced-${{ env.VERSION }}-win-x64-Setup
+          path: ${{ runner.temp }}/enhanced-installer/
+          if-no-files-found: error
+          retention-days: 30
