@@ -282,16 +282,16 @@ WaveSyncResult Engine::start() {
         }
 
         auto output = std::make_shared<OutputDevice>();
-        hr = output->initialize(mm_device, sel.id, cap_channels, cap_rate);
+        hr = output->initialize(mm_device, sel.id, cap_channels, cap_rate, drift_enabled_);
         mm_device->Release();
 
         if (SUCCEEDED(hr)) {
             output->set_volume(sel.volume);
             output->set_delay_ms(sel.delay_ms);
-    output->set_filter(sel.cutoff_hz, sel.protect);
-    output->set_eq(sel.eq);
-    output->set_dynamics(sel.dynamics_mode);
-    output->set_leveling(sel.leveling);
+            output->set_filter(sel.cutoff_hz, sel.protect);
+            output->set_eq(sel.eq);
+            output->set_dynamics(sel.dynamics_mode);
+            output->set_leveling(sel.leveling);
             OutputEntry entry;
             entry.device_id = sel.id;
             entry.device = std::move(output);

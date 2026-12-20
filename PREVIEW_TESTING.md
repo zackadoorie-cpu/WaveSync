@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.24 — hardware test
+# WaveSync Enhanced 1.2.0-preview.28 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -12,6 +12,14 @@ Based on WaveSync by Indal Singh; MIT license included. This is an unsigned deve
 8. To roll back, exit preview and launch the original WaveSync. Preview profiles live under %LOCALAPPDATA%\WaveSyncEnhanced\profiles.json. No installer or automatic startup changes.
 
 CI verifies compilation and deterministic persistence/native ring buffer tests, not physical audio quality.
+
+## Preview 28 — mixer and stability checks
+
+- Keep Preview 27 available for rollback. Both versions share saved profiles. Save experiments under a new name.
+- Resize to the minimum window size. Expand Sound controls, change volume, delay, EQ, loudness, dynamics and clip guard. Refresh and reload a saved profile. Verify the Windows default has only master volume and a virtual source has no gain control.
+- At low volume, play through USB, monitor and Bluetooth. Change delay back to zero during quiet passages, toggle speakers and reconnect Bluetooth. Check for repeated audio, dropouts or a mismatch between selected and active outputs.
+- Test the optional queue stabilization with a fresh start on a supporting endpoint. Check for baseline learning or an unavailable message. Stop and verify that the option resets.
+- Check updates and offline ZIP staging retain Preview 27 behavior. A feature build can be newer than the latest published release.
 
 ## Preview 2 checks
 - Adjust Lenovo as Windows default while idle and streaming; Windows volume should follow. Change Windows volume externally then Refresh devices to read it. Mute is not changed. Delay remains unavailable for direct playback; use another default if Lenovo needs managed delay.

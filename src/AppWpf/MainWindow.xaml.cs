@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush DangerBrush = Freeze(Color.FromRgb(0xC4, 0x4B, 0x4B));
     private static readonly SolidColorBrush IdleDotBrush = Freeze(Color.FromRgb(0x3E, 0x92, 0xE6));
     private static readonly SolidColorBrush ActiveDotBrush = Freeze(Color.FromRgb(0x78, 0x35, 0xF3));
-    private static readonly SolidColorBrush MutedTextBrush = Freeze(Color.FromRgb(0x8B, 0x93, 0xB0));
+    private static readonly SolidColorBrush MutedTextBrush = Freeze(Color.FromRgb(0xB2, 0xBB, 0xD5));
     private static readonly SolidColorBrush ActiveTextBrush = Freeze(Color.FromRgb(0xD4, 0xC4, 0xFF));
 
     private readonly AudioEngineService _service;
@@ -93,7 +93,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"WaveSync Enhanced — {ReleaseUpdater.CurrentVersion}";
-        VersionText.Text = $"One Sound. Every Speaker. · {ReleaseUpdater.CurrentVersion}";
+        VersionText.Text = ReleaseUpdater.CurrentVersion;
         VersionText.ToolTip = Environment.ProcessPath ?? "Executable path unavailable";
 
         DevicesList.ItemsSource = Devices;
@@ -346,6 +346,8 @@ public partial class MainWindow : Window
 
             if (remember) RememberDevices();
 
+            var expanded = Devices.Where(d => d.ControlsExpanded).Select(d => d.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var old in Devices) old.PropertyChanged -= OnDeviceDspChanged;
             Devices.Clear();
             foreach (var dev in list)
@@ -372,6 +374,7 @@ public partial class MainWindow : Window
                     CanAdjustVolume = canVolume && !virtualCable,
                     IsSelected = isSelected,
                     DirectRequestedSelection = requested,
+                    ControlsExpanded = expanded.Contains(dev.Id),
                     VolumePercent = vol,
                     DelayMs = delay
                 };
@@ -524,24 +527,43 @@ public partial class MainWindow : Window
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => LoadDevices();
 
+    private void AddConfiguredOutput(DeviceItem item)
+    {
+        _service.AddOutput(item.Id);
+        _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
+        _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
+        _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
+        ApplyEq(item);
+        _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
+        _service.SetLeveling(item.Id, item.Leveling);
+    }
+
     private void OnDeviceSelectionChanged(object sender, RoutedEventArgs e)
     {
-        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
+        if (_loadingDevices || _isExiting || !_service.IsRunning ||
+            sender is not FrameworkElement { DataContext: DeviceItem item } || !item.IsSecondary) return;
+        try
         {
+            if (item.IsSelected) AddConfiguredOutput(item);
+            else _service.RemoveOutput(item.Id);
+        }
+        catch (AudioEngineException ex)
+        {
+            // The device may disappear between a click and native activation.
+            // Remove partial configuration before another refresh can revive it.
             if (item.IsSelected)
             {
-                _service.AddOutput(item.Id);
-                _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
-                _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
-                _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
-                ApplyEq(item);
-                _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
-                _service.SetLeveling(item.Id, item.Leveling);
+                try { _service.RemoveOutput(item.Id); }
+                catch (AudioEngineException cleanup) when (cleanup.NativeErrorCode == 2) { }
+                catch (AudioEngineException cleanup)
+                {
+                    StatusText.Text = $"Check {item.Name} and restart playback. {cleanup.Message}";
+                    return;
+                }
+                item.IsSelected = false;
             }
-            else
-            {
-                _service.RemoveOutput(item.Id);
-            }
+            else if (ex.NativeErrorCode != 2) item.IsSelected = true;
+            StatusText.Text = $"{item.Name} · {ex.Message} Refresh devices and retry.";
         }
     }
 
@@ -672,26 +694,6 @@ public partial class MainWindow : Window
         finally{_checkingUpdate=false;if(!_isExiting)UpdateBtn.IsEnabled=LocalUpdateBtn.IsEnabled=true;}
     }
 
-    private void OnLevelingChanged(object sender, RoutedEventArgs e)
-    {
-        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.CheckBox cb ||
-            cb.DataContext is not DeviceItem item || !item.IsSecondary) return;
-        item.Leveling = cb.IsChecked == true;
-        if (!_service.IsRunning || !item.IsSelected) return;
-        try { _service.SetLeveling(item.Id, item.Leveling); }
-        catch (Exception ex) { StatusText.Text = $"Leveling unavailable: {ex.Message}"; }
-    }
-
-    private void OnDynamicsChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_loadingDevices || _isExiting || sender is not System.Windows.Controls.ComboBox cb ||
-            cb.DataContext is not DeviceItem item || !cb.IsLoaded || cb.SelectedIndex < 0) return;
-        item.DynamicsMode = cb.SelectedIndex;
-        if (!_service.IsRunning || !item.IsSelected || !item.IsSecondary) return;
-        try { _service.SetDynamics(item.Id, (uint)item.DynamicsMode); }
-        catch (Exception ex) { StatusText.Text = $"Dynamics unavailable: {ex.Message}"; }
-    }
-
     private void ApplyEq(DeviceItem item) =>
         _service.SetEq(item.Id, item.BassDb, item.MidDb, item.TrebleDb, item.EqEnabled);
 
@@ -705,6 +707,15 @@ public partial class MainWindow : Window
         {
             switch (e.PropertyName)
             {
+                case nameof(DeviceItem.DynamicsMode):
+                    _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
+                    break;
+                case nameof(DeviceItem.Leveling):
+                    _service.SetLeveling(item.Id, item.Leveling);
+                    break;
+                case nameof(DeviceItem.DelayMs):
+                    _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
+                    break;
                 case nameof(DeviceItem.EqEnabled):
                 case nameof(DeviceItem.BassDb):
                 case nameof(DeviceItem.MidDb):
@@ -718,14 +729,6 @@ public partial class MainWindow : Window
             }
         }
         catch (Exception ex) { StatusText.Text = $"Audio enhancement unavailable: {ex.Message}"; }
-    }
-
-    private void OnDelayChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (!_loadingDevices && _service.IsRunning && sender is FrameworkElement fe && fe.DataContext is DeviceItem item)
-        {
-            if (item.IsSelected && item.IsSecondary) _service.SetDelay(item.Id, (uint)Math.Round(e.NewValue));
-        }
     }
 
     private void OnActionClick(object sender, RoutedEventArgs e) => TogglePlayback();
@@ -770,19 +773,11 @@ public partial class MainWindow : Window
                 _driftActive=!unattended&&DriftBox.IsChecked==true;
                 _service.ConfigureDrift(_driftActive);
                 _driftSessions.Clear();
-                foreach (var item in selected)
-                {
-                    _service.AddOutput(item.Id);
-                    _service.SetVolume(item.Id, (float)(item.VolumePercent / 100.0));
-                    _service.SetDelay(item.Id, (uint)Math.Round(item.DelayMs));
-                _service.SetFilter(item.Id, (uint)item.HighPassHz, item.Protect);
-                ApplyEq(item);
-                _service.SetDynamics(item.Id, (uint)item.DynamicsMode);
-                _service.SetLeveling(item.Id, item.Leveling);
-                }
+                foreach (var item in selected) AddConfiguredOutput(item);
 
                 _service.Start();
-                if (expectedIds != null && _service.GetStatus().OutputCount != selected.Count)
+                var started = _service.GetStatus().OutputCount;
+                if (expectedIds != null && started != selected.Count)
                 {
                     _service.Stop();
                     _managedSessionSource = null;
@@ -791,6 +786,8 @@ public partial class MainWindow : Window
                 }
                 _telemetryTimer.Start();
                 SetActiveUi();
+                if (started != selected.Count)
+                    StatusText.Text = $"Only {started} of {selected.Count} selected outputs started. Check connections and restart playback.";
             }
             else
             {
@@ -869,7 +866,7 @@ public partial class MainWindow : Window
         {
             if(!item.IsSecondary||!item.IsSelected)
             {
-                item.QueueHealth=item.IsDefault&&!item.IsVirtualCable?"Direct playback · queue not measurable":"";
+                item.QueueHealth = "";
                 continue;
             }
             try
@@ -887,8 +884,8 @@ public partial class MainWindow : Window
                 var reading=new QueueReading(tick,h.Generation,h.SampleRate,h.QueuedFrames,h.CapacityFrames,h.DelayMs,h.Underruns,h.Overruns);
                 var report=trend.Add(reading);
                 item.QueueHealth=report==null?"Queue sample unavailable":
-                    $"Queue {report.QueueMs:F0} ms · {report.State}\nUnderruns {h.Underruns} · overruns {h.Overruns}"+
-                    (report.ChangeMs is double change?$"\n30 s trend {change:+0.0;-0.0;0.0} ms":"");
+                    $"Queue {report.QueueMs:F0} ms · {report.State} · Underruns {h.Underruns} · overruns {h.Overruns}"+
+                    (report.ChangeMs is double change?$" · 30 s trend {change:+0.0;-0.0;0.0} ms":"");
                 if(_driftActive&&!UpdateDrift(item,h,reading))return;
             }
             catch

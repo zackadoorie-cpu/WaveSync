@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../src/AppWpf/DeviceItem.cs" Link="DeviceItem.cs"/>
     <Compile Include="../../src/AppWpf/ProfileStore.cs" Link="ProfileStore.cs"/>
+    <None Include="../../src/AppWpf/App.xaml" Link="App.source.xaml" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="../../src/AppWpf/MainWindow.xaml" Link="MainWindow.source.xaml" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

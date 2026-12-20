@@ -9,7 +9,7 @@
         <Color x:Key="SurfaceHover">#181D35</Color>
         <Color x:Key="Border">#2A3150</Color>
         <Color x:Key="Text">#F4F6FC</Color>
-        <Color x:Key="Muted">#8B93B0</Color>
+        <Color x:Key="Muted">#B2BBD5</Color>
         <Color x:Key="Blue">#3E92E6</Color>
         <Color x:Key="Purple">#7835F3</Color>
         <Color x:Key="PurpleSoft">#9B6CFF</Color>

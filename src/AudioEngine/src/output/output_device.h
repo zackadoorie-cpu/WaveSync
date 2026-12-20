@@ -41,7 +41,7 @@ public:
     /**
      * Initialize WASAPI render output for the given device.
      */
-    HRESULT initialize(IMMDevice* device, const std::wstring& device_id, uint32_t capture_channels, uint32_t capture_sample_rate, bool request_rate_adjust=false);
+    HRESULT initialize(IMMDevice* device, const std::wstring& device_id, uint32_t capture_channels, uint32_t capture_sample_rate, bool request_rate_adjust);
 
     /**
      * Start the render thread.

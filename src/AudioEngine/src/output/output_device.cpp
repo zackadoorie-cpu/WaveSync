@@ -215,9 +215,9 @@ void OutputDevice::stop() {
         render_event_ = nullptr;
     }
 
-    if (buffer_) {
-        buffer_->reset();
-    }
+    // A capture callback can still own an older output snapshot. Its
+    // final write must not race a reset. start() resets before use and
+    // destruction reclaims storage after the last snapshot goes away.
 }
 
 HRESULT OutputDevice::set_rate_ppm(int32_t ppm) {

@@ -49,10 +49,70 @@ internal static class Program
             eq.SetCurrentValue(CheckBox.IsCheckedProperty,true);
             Flush();
             Check(fresh.EqEnabled&&fresh.BassDb==5&&fresh.MidDb==-4&&fresh.TrebleDb==1,"reenabling EQ retains stored bands");
-            Console.WriteLine("WPF EQ binding and profile checks passed.");
+            var volume = Make<Slider>(xml, "Value", "VolumePercent", fresh);
+            var delay = Make<Slider>(xml, "Value", "DelayMs", fresh);
+            var loudness = Make<CheckBox>(xml, "IsChecked", "Leveling", fresh);
+            var dynamics = Make<ComboBox>(xml, "SelectedIndex", "DynamicsMode", fresh);
+            for (int i = 0; i < 1000; ++i)
+            {
+                volume.SetCurrentValue(Slider.ValueProperty, (double)(i % 101));
+                delay.SetCurrentValue(Slider.ValueProperty, (double)(i % 501));
+                dynamics.SetCurrentValue(ComboBox.SelectedIndexProperty, i % 3);
+                loudness.SetCurrentValue(CheckBox.IsCheckedProperty, i % 2 == 1);
+                Flush();
+                Check(fresh.VolumePercent == i % 101 && fresh.DelayMs == i % 501 &&
+                      fresh.DynamicsMode == i % 3 && fresh.Leveling == (i % 2 == 1), "rapid mixer edits");
+            }
+            store.Save(new("Mixed", [fresh.Snapshot()]));
+            Check(store.Load().Single(p => p.Name == "Mixed").Devices.Single() == fresh.Snapshot(), "full mixer persistence");
+            VerifyLayout(xml);
+            Console.WriteLine("Passed WPF layout, 1,000 mixer changes, EQ binding and profile checks.");
             return 0;
         }
         finally { Directory.Delete(root,true); }
+    }
+
+    // Exercise the production visual tree and styles without touching Windows
+    // volume, the tray, user profiles, network or native audio endpoints.
+    private static void VerifyLayout(XDocument xml)
+    {
+        var window = xml.Root!;
+        var ns = window.Name.Namespace;
+        var app = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.source.xaml"));
+        var grid = new XElement(window.Element(ns + "Grid")!);
+        grid.SetAttributeValue(XNamespace.Xmlns + "x", "http://schemas.microsoft.com/winfx/2006/xaml");
+        grid.AddFirst(new XElement(ns + "Grid.Resources",
+            app.Root!.Element(ns + "Application.Resources")!.Elements(),
+            window.Element(ns + "Window.Resources")!.Elements()));
+        foreach (var attr in grid.Descendants().Attributes().Where(a =>
+            a.Name.LocalName is "Click" or "ValueChanged" || a.Value == "app.ico").ToArray())
+            attr.Remove();
+        var view = (Grid)XamlReader.Parse(grid.ToString());
+        var devices = (ItemsControl)view.FindName("DevicesList");
+        var scroll = (ScrollViewer)view.FindName("MixerScroll");
+        var action = (Button)view.FindName("ActionBtn");
+        var models = Enumerable.Range(0, 32).Select(i => new DeviceItem {
+            Id = $"device-{i}", Name = new string('W', 180), IsSelected = true, IsDefault = i == 0,
+            IsVirtualCable = i == 1, ControlsExpanded = true, Leveling = true, EqEnabled = true,
+            Protect = true, HighPassHz = 500, DynamicsMode = 2, QueueHealth = "Queue 50 ms · steady"
+        }).ToArray();
+        devices.ItemsSource = models;
+        foreach (var size in new[] { new Size(600, 430), new Size(780, 660), new Size(1200, 800) })
+        {
+            view.Measure(size);
+            view.Arrange(new Rect(size));
+            view.UpdateLayout();
+            Flush();
+            Check(scroll.ViewportHeight > 100 && scroll.ScrollableHeight > 0, "speaker list reachable");
+            Check(action.ActualWidth >= 160 && action.ActualHeight >= 36, "playback button visible");
+            Check(devices.ItemContainerGenerator.ContainerFromIndex(31) != null, "last device rendered");
+            var output = (FrameworkElement)devices.ItemContainerGenerator.ContainerFromIndex(2);
+            Check(output.ActualHeight > 180, "expanded speaker controls visible");
+            scroll.ScrollToBottom();
+            view.UpdateLayout();
+            Flush();
+            Check(scroll.VerticalOffset > 0, "can reach routing and AutoSync");
+        }
     }
 
     private static T Make<T>(XDocument doc,string attribute,string property,DeviceItem model) where T:FrameworkElement

@@ -221,6 +221,28 @@ try
     Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
     Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
     Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
+    var stressStore = new ProfileStore(Path.Combine(root, "stress.json"));
+    for (int i = 0; i < 250; i++)
+    {
+        var endpoints = Enumerable.Range(0, 32).Select(j => filtered with {
+            Id = $"speaker-{j}", Selected = (i+j)%2 == 0, Volume = (i+j)%101,
+            Delay = (i+11*j)%501, DynamicsMode = i%3, BassDb = j%13-6,
+            EqEnabled = i%3 == 1, Leveling = i%4 == 2
+        }).ToArray();
+        stressStore.Save(new("Desk", endpoints));
+        Check(stressStore.Load().Single().Devices.SequenceEqual(endpoints), "32-speaker profile churn");
+    }
+    var longSession = new DriftController();
+    var history = new QueueTrend();
+    for (int i = 0; i < 172800; ++i)
+    {
+        var sample = new QueueReading(500L*i, 1+(ulong)i/7200, 48000, (uint)(2400+i%1600),
+            48000, 0, (ulong)i/3600, 0);
+        var control = longSession.Add(sample);
+        Check(history.Add(sample) != null && Math.Abs(control.Ppm) <= DriftController.Limit, "24h controller bounds");
+        if (i%3600 == 0) Check(control.Ppm == 0, "reset on simulated fault");
+    }
+    Console.WriteLine("Passed 250 profile rewrites and 24 simulated hours of queue telemetry.");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

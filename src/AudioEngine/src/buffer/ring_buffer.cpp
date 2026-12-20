@@ -60,14 +60,8 @@ uint32_t RingBuffer::write(const float* data, uint32_t frame_count) {
     uint32_t new_write = (pos + samples_to_write) % capacity_samples_;
     write_pos_.store(new_write, std::memory_order_release);
 
-    // Enable reading once we reach the preroll + delay threshold
-    if (!prerolled_.load(std::memory_order_relaxed)) {
-        uint32_t target_cushion = preroll_frames_ + target_delay_frames_.load(std::memory_order_relaxed);
-        if (available_read() >= target_cushion) {
-            prerolled_.store(true, std::memory_order_release);
-        }
-    }
-
+    // Only the consumer decides when preroll is complete. It must latch
+    // the corresponding delay at the same time, even after starvation.
     return samples_to_write / channels_;
 }
 
@@ -95,9 +89,17 @@ uint32_t RingBuffer::read(float* data, uint32_t frame_count) {
         } else {
             // Shorten delay: advance read cursor
             uint32_t diff = current_delay - target_delay;
-            uint32_t skip_samples = diff * channels_;
+            // A short render or capture gap may already have drained most
+            // of the cushion. Never advance beyond published audio, which
+            // would make stale slots look like newly captured frames.
+            const uint32_t queued = available_read();
+            const uint32_t skip_samples = std::min(diff, queued) * channels_;
             uint32_t r = read_pos_.load(std::memory_order_relaxed);
             read_pos_.store((r + skip_samples) % capacity_samples_, std::memory_order_release);
+            if (diff >= queued) {
+                prerolled_.store(false, std::memory_order_release);
+                return 0;
+            }
             current_delay_frames_.store(target_delay, std::memory_order_relaxed);
         }
     }
