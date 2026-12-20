@@ -49,10 +49,15 @@ internal static class Program
             eq.SetCurrentValue(CheckBox.IsCheckedProperty,true);
             Flush();
             Check(fresh.EqEnabled&&fresh.BassDb==5&&fresh.MidDb==-4&&fresh.TrebleDb==1,"reenabling EQ retains stored bands");
+            VerifyLayout(xml);
             var volume = Make<Slider>(xml, "Value", "VolumePercent", fresh);
             var delay = Make<Slider>(xml, "Value", "DelayMs", fresh);
             var loudness = Make<CheckBox>(xml, "IsChecked", "Leveling", fresh);
             var dynamics = Make<ComboBox>(xml, "SelectedIndex", "DynamicsMode", fresh);
+            Flush();
+            Check(volume.Value == fresh.VolumePercent && delay.Value == fresh.DelayMs &&
+                  dynamics.SelectedIndex == fresh.DynamicsMode && loudness.IsChecked == fresh.Leveling,
+                  "initial mixer values");
             for (int i = 0; i < 1000; ++i)
             {
                 volume.SetCurrentValue(Slider.ValueProperty, (double)(i % 101));
@@ -61,11 +66,12 @@ internal static class Program
                 loudness.SetCurrentValue(CheckBox.IsCheckedProperty, i % 2 == 1);
                 Flush();
                 Check(fresh.VolumePercent == i % 101 && fresh.DelayMs == i % 501 &&
-                      fresh.DynamicsMode == i % 3 && fresh.Leveling == (i % 2 == 1), "rapid mixer edits");
+                      fresh.DynamicsMode == i % 3 && fresh.Leveling == (i % 2 == 1),
+                      $"edit {i}: volume {volume.Value}/{fresh.VolumePercent}, delay {delay.Value}/{fresh.DelayMs}, " +
+                      $"dynamics {dynamics.SelectedIndex}/{fresh.DynamicsMode}, loudness {loudness.IsChecked}/{fresh.Leveling}");
             }
             store.Save(new("Mixed", [fresh.Snapshot()]));
             Check(store.Load().Single(p => p.Name == "Mixed").Devices.Single() == fresh.Snapshot(), "full mixer persistence");
-            VerifyLayout(xml);
             Console.WriteLine("Passed WPF layout, 1,000 mixer changes, EQ binding and profile checks.");
             return 0;
         }
