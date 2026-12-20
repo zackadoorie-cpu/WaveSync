@@ -11,8 +11,10 @@ using WaveSync.Wpf;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--signal-test")
+            return InstanceActivation.TrySignal(args[1]) ? 0 : 1;
         var root=Path.Combine(Path.GetTempPath(),"WaveSync-Wpf-test-"+Guid.NewGuid());
         Directory.CreateDirectory(root);
         try
@@ -50,6 +52,7 @@ internal static class Program
             Flush();
             Check(fresh.EqEnabled&&fresh.BassDb==5&&fresh.MidDb==-4&&fresh.TrebleDb==1,"reenabling EQ retains stored bands");
             VerifyLayout(xml);
+            VerifyWindowsIntegration(root);
             var volume = Make<Slider>(xml, "Value", "VolumePercent", fresh);
             var delay = Make<Slider>(xml, "Value", "DelayMs", fresh);
             var loudness = Make<CheckBox>(xml, "IsChecked", "Leveling", fresh);
@@ -58,7 +61,7 @@ internal static class Program
             Check(volume.Value == fresh.VolumePercent && delay.Value == fresh.DelayMs &&
                   dynamics.SelectedIndex == fresh.DynamicsMode && loudness.IsChecked == fresh.Leveling,
                   "initial mixer values");
-            for (int i = 0; i < 1000; ++i)
+            for (int i = 0; i < 3000; ++i)
             {
                 volume.SetCurrentValue(Slider.ValueProperty, (double)(i % 101));
                 delay.SetCurrentValue(Slider.ValueProperty, (double)(i % 501));
@@ -72,10 +75,65 @@ internal static class Program
             }
             store.Save(new("Mixed", [fresh.Snapshot()]));
             Check(store.Load().Single(p => p.Name == "Mixed").Devices.Single() == fresh.Snapshot(), "full mixer persistence");
-            Console.WriteLine("Passed WPF layout, 1,000 mixer changes, EQ binding and profile checks.");
+            Console.WriteLine("Passed WPF layout, 3,000 mixer changes, EQ binding and profile checks.");
             return 0;
         }
         finally { Directory.Delete(root,true); }
+    }
+
+    private static void VerifyWindowsIntegration(string root)
+    {
+        // Unique event names and temp shortcuts only: no audio, startup
+        // registry, Start menu or user's actual profile data is changed.
+        var signalName = @"Local\WaveSync-Test-" + Guid.NewGuid().ToString("N");
+        using var pulse = new System.Threading.AutoResetEvent(false);
+        int received = 0;
+        using (var listener = new InstanceActivation(signalName, () => {
+            System.Threading.Interlocked.Increment(ref received);
+            pulse.Set();
+        }))
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                Check(InstanceActivation.TrySignal(signalName), "signal sent");
+                Check(pulse.WaitOne(3000), "signal received");
+            }
+            var exe = Environment.ProcessPath!;
+            var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+            if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add("--signal-test");
+            start.ArgumentList.Add(signalName);
+            using var child = System.Diagnostics.Process.Start(start)!;
+            Check(child.WaitForExit(10000) && child.ExitCode == 0 && pulse.WaitOne(3000), "second process activation");
+            Check(received == 101, "no duplicate activation");
+        }
+        Check(!InstanceActivation.TrySignal(signalName), "listener handle released");
+
+        var first = Path.Combine(root, "Version 29", "WaveSyncEnhanced.exe");
+        var second = Path.Combine(root, "Version 30", "WaveSyncEnhanced.exe");
+        foreach (var target in new[] { first, second })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Environment.ProcessPath!, target);
+        }
+        var shortcut = Path.Combine(root, "Programs", "WaveSync Enhanced.lnk");
+        for (int i = 0; i < 20; ++i)
+        {
+            WindowsShellIntegration.CreateShortcut(shortcut, i % 2 == 0 ? first : second);
+            Check(File.Exists(shortcut) && new FileInfo(shortcut).Length > 76, "shortcut created");
+            Check(Directory.GetFiles(Path.GetDirectoryName(shortcut)!).Length == 1, "no temp shortcuts left");
+        }
+        var bytes = File.ReadAllBytes(shortcut);
+        try
+        {
+            WindowsShellIntegration.CreateShortcut(shortcut, Path.Combine(root, "missing.exe"));
+            throw new InvalidOperationException("missing shortcut target accepted");
+        }
+        catch (ArgumentException) { }
+        Check(File.ReadAllBytes(shortcut).SequenceEqual(bytes), "failed shortcut creation preserves prior link");
+        File.Delete(shortcut);
+        Console.WriteLine("Passed 101 instance signals (one cross-process) and 20 real temporary Windows shortcut writes.");
     }
 
     // Exercise the production visual tree and styles without touching Windows
@@ -157,6 +215,11 @@ internal static class Program
         var update = (Button)view.FindName("UpdateBtn");
         var zip = (Button)view.FindName("LocalUpdateBtn");
         Check(settings.Visibility == Visibility.Visible && update.Visibility == Visibility.Visible && zip.Visibility == Visibility.Visible && update.ActualHeight >= 24 && zip.ActualWidth > 70,"both updater paths visible in settings");
+        foreach (var name in new[] {"OpenAppFolderBtn", "OpenDataFolderBtn", "WindowsSoundBtn", "StartShortcutBtn"})
+        {
+            var button = (Button)view.FindName(name);
+            Check(button.ActualWidth > 85 && button.ActualHeight >= 24, name + " measured and reachable");
+        }
         Check(settings.ScrollableHeight > 0,"settings scrollable");
         settings.ScrollToBottom();
         view.UpdateLayout();

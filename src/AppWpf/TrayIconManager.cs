@@ -57,7 +57,7 @@ public class TrayIconManager : IDisposable
         // Context Menu
         var contextMenu = _contextMenu = new ContextMenuStrip();
 
-        var openItem = new ToolStripMenuItem("Open WaveSync")
+        var openItem = new ToolStripMenuItem("Open WaveSync Enhanced")
         {
             Font = new System.Drawing.Font(contextMenu.Font, System.Drawing.FontStyle.Bold)
         };
@@ -107,12 +107,12 @@ public class TrayIconManager : IDisposable
 
         _notifyIcon.ContextMenuStrip = contextMenu;
 
-        // Left-click / double-click toggles the window
+        // A single left click always opens the window; double clicking cannot hide it.
         _notifyIcon.MouseClick += (s, e) =>
         {
             if (e.Button == MouseButtons.Left)
             {
-                ToggleWindow();
+                ShowWindow();
             }
         };
     }
@@ -196,21 +196,7 @@ public class TrayIconManager : IDisposable
 
     public void ShowWindow()
     {
-        _mainWindow.Show();
-        _mainWindow.WindowState = WindowState.Normal;
-        _mainWindow.Activate();
-    }
-
-    public void ToggleWindow()
-    {
-        if (_mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized)
-        {
-            _mainWindow.Hide();
-        }
-        else
-        {
-            ShowWindow();
-        }
+        _mainWindow.ShowExistingWindow();
     }
 
     public void Dispose()

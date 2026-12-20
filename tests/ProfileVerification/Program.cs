@@ -244,7 +244,7 @@ try
     Check(File.ReadAllText(aliasPath) == "{broken","corrupt alias file preserved");
 
     var stressStore = new ProfileStore(Path.Combine(root, "stress.json"));
-    for (int i = 0; i < 250; i++)
+    for (int i = 0; i < 1000; i++)
     {
         var endpoints = Enumerable.Range(0, 32).Select(j => filtered with {
             Id = $"speaker-{j}", Selected = (i+j)%2 == 0, Volume = (i+j)%101,
@@ -264,7 +264,7 @@ try
         Check(history.Add(sample) != null && Math.Abs(control.Ppm) <= DriftController.Limit, "24h controller bounds");
         if (i%3600 == 0) Check(control.Ppm == 0, "reset on simulated fault");
     }
-    Console.WriteLine("Passed 250 profile rewrites and 24 simulated hours of queue telemetry.");
+    Console.WriteLine("Passed 1,000 profile rewrites and 24 simulated hours of queue telemetry.");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }

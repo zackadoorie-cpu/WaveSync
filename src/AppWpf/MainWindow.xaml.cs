@@ -86,7 +86,8 @@ public partial class MainWindow : Window
         {
             var helper = new WindowInteropHelper(this);
             int darkMode = 1;
-            DwmSetWindowAttribute(helper.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
+            if (DwmSetWindowAttribute(helper.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int)) != 0)
+                DwmSetWindowAttribute(helper.Handle, 19, ref darkMode, sizeof(int));
         }
         catch { }
     }
@@ -180,8 +181,7 @@ public partial class MainWindow : Window
         _isExiting = true;
         _telemetryTimer.Stop();
         _deviceRefreshTimer.Stop();
-        if (_service.IsRunning) _service.Stop();
-        Close();
+        Close(); // OnClosed disposes the native engine and its outputs.
         System.Windows.Application.Current.Shutdown();
     }
 
@@ -201,9 +201,12 @@ public partial class MainWindow : Window
     {
         _telemetryTimer.Stop();
         _deviceRefreshTimer.Stop();
-        if (_service.IsRunning) _service.Stop();
-        _service.Dispose();
-        _trayManager.Dispose();
+        _isExiting = true;
+        // Destruction also stops the engine. Release the tray even if a device
+        // has disconnected and native cleanup fails during Windows sign-out.
+        try { _service.Dispose(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        finally { _trayManager.Dispose(); }
         base.OnClosed(e);
     }
 }

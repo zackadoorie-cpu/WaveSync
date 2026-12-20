@@ -394,6 +394,22 @@
                 </Border>
                 <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
                     <StackPanel>
+                        <TextBlock Text="Windows integration" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Name="OpenAppFolderBtn" Content="Open app folder" Click="OnOpenAppFolder" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="OpenDataFolderBtn" Content="Open profile folder" Click="OnOpenDataFolder" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="WindowsSoundBtn" Content="Windows sound" Click="OnWindowsSound" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Windows startup apps" Click="OnWindowsStartup" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button Name="StartShortcutBtn" Content="Create / update Start shortcut" Click="OnCreateStartShortcut" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Remove shortcut" Click="OnRemoveStartShortcut" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <TextBlock Text="Refresh the Start shortcut after moving or updating the portable app." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
                         <TextBlock Text="Speaker routing &amp; AutoSync" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                         <WrapPanel>
                             <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>

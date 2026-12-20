@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.29 — hardware test
+# WaveSync Enhanced 1.2.0-preview.30 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -12,6 +12,14 @@ Based on WaveSync by Indal Singh; MIT license included. This is an unsigned deve
 8. To roll back, exit preview and launch the original WaveSync. Preview profiles live under %LOCALAPPDATA%\WaveSyncEnhanced\profiles.json. No installer or automatic startup changes.
 
 CI verifies compilation and deterministic persistence/native ring buffer tests, not physical audio quality.
+
+## Preview 30 — Windows integration and final regression
+
+- Keep Preview 29 for rollback. The audio engine, profile format, update logic and startup authorization are unchanged.
+- In Settings & diagnostics, open the app/profile folders and Windows sound/startup settings. Create a Start menu shortcut only after extracting to a permanent folder. Search Start for WaveSync Enhanced; launching again should reopen the existing instance without starting another engine. Create/update the shortcut again after moving/updating the portable version. Remove shortcut deletes only that link, not the app.
+- Close to tray, reopen by clicking the tray icon or Start shortcut, and test while maximized and with a modal dialog open. Verify Windows sign-out/restart is not blocked. Test the startup profile and tray behavior after sign-in. Exit the old build before first launching this one.
+- On Windows 10 and 11 hardware: sleep/resume with USB and Bluetooth playback, switch the Windows default, disconnect/reconnect, and repeat start/stop. Check for clean playback or an explicit disconnected status; restart playback manually if Windows invalidates the output. Check 100%, 125%, and 150% display scaling. CI does not emulate these physical/OS interactions.
+- Windows CI verifies actual temporary shell links and session-local instance signaling, including a second process. It never writes real Start menu or startup entries. Stress tests repeat mixer edits, profile rewrites, queue checks and native audio processing.
 
 ## Preview 29 — interface and playback health
 
