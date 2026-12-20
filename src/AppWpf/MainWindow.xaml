@@ -245,6 +245,19 @@
                     <TextBlock Text="Speakers" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
                     <TextBlock Name="RoutingText" Text="Direct mode" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
                 </DockPanel>
+                <Border Name="RoutingNotice" Visibility="Collapsed" Style="{StaticResource Panel}" Background="#271F20"
+                        BorderBrush="#876338" Margin="0,0,6,8">
+                    <StackPanel>
+                        <TextBlock Name="RoutingExplanation" Foreground="#FFE2AC" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Name="IncludeDefaultBtn" Content="Include default for this session" Click="OnIncludeDefault"
+                                    Style="{StaticResource GhostButton}" Margin="0,0,8,0"
+                                    ToolTip="Keep the current Windows output. The saved profile changes only if you save it."/>
+                            <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}"
+                                    ToolTip="Set up a managed source to exclude this speaker."/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <ItemsControl Name="DevicesList" HorizontalContentAlignment="Stretch">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

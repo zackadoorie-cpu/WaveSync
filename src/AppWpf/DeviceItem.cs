@@ -41,7 +41,18 @@ public class DeviceItem : INotifyPropertyChanged
     public bool IsDefault { get; set; }
 
     public bool IsVirtualCable { get; set; }
-    public bool DirectRequestedSelection { get; set; }
+    private bool _directRequestedSelection;
+    public bool DirectRequestedSelection
+    {
+        get => _directRequestedSelection;
+        set
+        {
+            if (_directRequestedSelection == value) return;
+            _directRequestedSelection = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RoleLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RequestedSelected)));
+        }
+    }
     public bool RequestedSelected => !IsVirtualCable && (IsDefault ? DirectRequestedSelection : IsSelected);
     public bool IsSecondary => !IsDefault && !IsVirtualCable;
     public bool CanAdjustVolume { get; set; } = true;

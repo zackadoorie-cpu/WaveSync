@@ -209,7 +209,6 @@ public partial class MainWindow : Window
         if (!CanSwitchProfile) return;
         _profileSwitchOpen = true;
         bool resume = false;
-        bool openRouting = false;
         bool success = false;
         string? resumeSource = null;
         string[]? resumeIds = null;
@@ -271,9 +270,10 @@ public partial class MainWindow : Window
                 else notice+=" "+reason;
                 StatusText.Text=notice;
             }
-            if (conflict != null && startup==null)
+            if (conflict != null && startup == null)
             {
-                openRouting = MessageBox.Show($"The profile excludes {conflict.Name}, but Windows currently plays it directly. Saved selection retained. Open routing setup to enable full speaker control?", "Profile routing", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes;
+                if (fromTray) _trayManager.ShowWindow();
+                MixerScroll.ScrollToTop();
             }
         }
         catch (Exception ex)
@@ -283,7 +283,6 @@ public partial class MainWindow : Window
             else {StatusText.Text=$"Startup profile not loaded: {ex.Message}";_trayManager.NotifyProfileLoaded(StatusText.Text);}
         }
         finally { _profileSwitchOpen = false; }
-        if (openRouting) { _trayManager.ShowWindow(); OnManagedRouting(this,new RoutedEventArgs()); }
         if (!success) return;
         if (resume)
         {
@@ -316,6 +315,7 @@ public partial class MainWindow : Window
         _driftActive=false;
         DriftBox.IsChecked=false;
         DriftBox.IsEnabled=true;
+        IncludeDefaultBtn.IsEnabled = true;
         foreach(var device in Devices) device.QueueHealth = "";
         ActionBtnText.Text = "Start multi-output";
         ActionBtn.Background = ActionStartBrush;
@@ -329,6 +329,7 @@ public partial class MainWindow : Window
     private void SetActiveUi()
     {
         DriftBox.IsEnabled=false;
+        IncludeDefaultBtn.IsEnabled = false;
         ActionBtnText.Text = "Stop multi-output";
         ActionBtn.Background = DangerBrush;
         StatusDot.Fill = ActiveDotBrush;
@@ -391,7 +392,12 @@ public partial class MainWindow : Window
                 StatusText.Foreground = MutedTextBrush;
             }
             var directConflict = Devices.FirstOrDefault(d => ProfileSelection.DirectConflict(d.IsDefault,d.IsVirtualCable,d.RequestedSelected));
-            RoutingText.Text = directConflict == null ? GetRoutingSnapshot().Status : "Profile excludes Windows default · enable managed routing";
+            RoutingText.Text = GetRoutingSnapshot().Status;
+            RoutingNotice.Visibility = directConflict == null ? Visibility.Collapsed : Visibility.Visible;
+            IncludeDefaultBtn.Tag = directConflict?.Id;
+            IncludeDefaultBtn.IsEnabled = !_service.IsRunning;
+            RoutingExplanation.Text = directConflict == null ? "" :
+                $"Windows is playing through {directConflict.Name}, which is excluded from your selection. Include it here or use managed routing to leave it out.";
             if (directConflict != null && !_service.IsRunning)
                 StatusText.Text = $"Windows still plays {directConflict.Name} directly; saved profile selection retained.";
             _initialEnumeration = false;
@@ -404,6 +410,25 @@ public partial class MainWindow : Window
             return false;
         }
         finally { _loadingDevices = false; }
+    }
+
+    private void OnIncludeDefault(object sender, RoutedEventArgs e)
+    {
+        if (!CanSwitchProfile || _service.IsRunning || IncludeDefaultBtn.Tag is not string shownId) return;
+        // A headset can connect while the notice is visible. Resolve the ID
+        // again so a click never authorizes a different Windows endpoint.
+        if (!LoadDevices()) return;
+        var source = Devices.FirstOrDefault(d => d.IsDefault);
+        if (source == null || !ProfileSelection.CanIncludeDirect(shownId, source.Id,
+                source.IsDefault, source.IsVirtualCable, source.RequestedSelected))
+        {
+            StatusText.Text = "The Windows output changed. Review the current speaker selection.";
+            return;
+        }
+        source.DirectRequestedSelection = true;
+        RoutingNotice.Visibility = Visibility.Collapsed;
+        IncludeDefaultBtn.Tag = null;
+        StatusText.Text = $"Included {source.Name}. Click Save to keep this selection in a profile.";
     }
 
     private RoutingSnapshot GetRoutingSnapshot() =>
@@ -747,7 +772,12 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException("Startup routing or speakers changed. Start manually.");
                 if (ProfileSelection.DirectConflict(source.IsDefault,source.IsVirtualCable,source.RequestedSelected))
                 {
-                    MessageBox.Show("The current profile excludes the Windows default speaker, which WaveSync cannot silence in direct mode. Enable managed routing or change the Windows default to a requested speaker.", "Profile routing", MessageBoxButton.OK, MessageBoxImage.Information);
+                    if (!unattended)
+                    {
+                        _trayManager.ShowWindow();
+                        MixerScroll.ScrollToTop();
+                        IncludeDefaultBtn.Focus();
+                    }
                     return;
                 }
                 var selected = Devices.Where(d => d.IsSelected && d.IsSecondary).ToList();

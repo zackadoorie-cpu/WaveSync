@@ -143,6 +143,13 @@ try
     var directMemory = ProfileSelection.Remember(offBt with { Selected=true,Volume=70,Delay=0 },offBt,true,false);
     Check(directMemory==offBt,"direct refresh preserves requested off and managed settings");
     Check(!ProfileSelection.Requested(directMemory,false,false,true,false),"managed transition keeps excluded Lenovo off");
+    Check(ProfileSelection.CanIncludeDirect("BT", "bt", true, false, false), "manual include of direct Lenovo");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "hdmi", true, false, false), "default changed during review");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "bt", true, true, false), "cannot include a cable");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "bt", false, false, false), "requires current default");
+    var included = ProfileSelection.Remember(offBt with { Selected=true,Volume=70,Delay=0 },directMemory,true,true);
+    Check(included.Selected && !offBt.Selected && included.Volume == offBt.Volume && included.Delay == offBt.Delay,
+        "session choice leaves saved selection, gain and delay intact");
     var savedNow = ProfileSelection.Snapshot([onlyUsb,offBt,new("cable","CABLE Input (VB-Audio Virtual Cable)",true,100,0)]);
     Check(savedNow.SequenceEqual(new[]{onlyUsb,offBt}),"virtual source excluded from snapshot");
     store.Save(new("Lenovo only",[onlyUsb with { Selected=false },offBt with { Selected=true, EqEnabled=false,Protect=false,DynamicsMode=0,Leveling=false,HighPassHz=0 }]));

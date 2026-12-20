@@ -16,6 +16,7 @@ CI verifies compilation and deterministic persistence/native ring buffer tests, 
 ## Preview 28 — mixer and stability checks
 
 - Keep Preview 27 available for rollback. Both versions share saved profiles. Save experiments under a new name.
+- Load a profile that excludes the Windows default. Choose **Include default for this session** to keep Windows playback and enable Start with your other speakers. Reload the profile to revert. This does not change Windows defaults or automatically save the profile.
 - Resize to the minimum window size. Expand Sound controls, change volume, delay, EQ, loudness, dynamics and clip guard. Refresh and reload a saved profile. Verify the Windows default has only master volume and a virtual source has no gain control.
 - At low volume, play through USB, monitor and Bluetooth. Change delay back to zero during quiet passages, toggle speakers and reconnect Bluetooth. Check for repeated audio, dropouts or a mismatch between selected and active outputs.
 - Test the optional queue stabilization with a fresh start on a supporting endpoint. Check for baseline learning or an unavailable message. Stop and verify that the option resets.

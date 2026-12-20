@@ -97,6 +97,11 @@ internal static class Program
         var devices = (ItemsControl)view.FindName("DevicesList");
         var scroll = (ScrollViewer)view.FindName("MixerScroll");
         var action = (Button)view.FindName("ActionBtn");
+        var notice = (Border)view.FindName("RoutingNotice");
+        var include = (Button)view.FindName("IncludeDefaultBtn");
+        Check(notice.Visibility == Visibility.Collapsed, "no conflict notice initially");
+        notice.Visibility = Visibility.Visible;
+        ((TextBlock)view.FindName("RoutingExplanation")).Text = "Windows is playing through Lenovo C02.";
         var models = Enumerable.Range(0, 32).Select(i => new DeviceItem {
             Id = $"device-{i}", Name = new string('W', 180), IsSelected = true, IsDefault = i == 0,
             IsVirtualCable = i == 1, ControlsExpanded = true, Leveling = true, EqEnabled = true,
@@ -109,6 +114,7 @@ internal static class Program
             view.Arrange(new Rect(size));
             view.UpdateLayout();
             Flush();
+            Check(include.ActualWidth > 140 && include.ActualHeight >= 26, "direct speaker recovery available");
             Check(scroll.ViewportHeight > 100 && scroll.ScrollableHeight > 0, "speaker list reachable");
             Check(action.ActualWidth >= 160 && action.ActualHeight >= 36, "playback button visible");
             Check(devices.ItemContainerGenerator.ContainerFromIndex(31) != null, "last device rendered");
