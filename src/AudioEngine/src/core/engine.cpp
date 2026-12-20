@@ -115,10 +115,14 @@ WaveSyncResult Engine::activate_output_locked(const SelectedDevice& sel, uint32_
         return WAVESYNC_OK; // Default plays natively — skip to avoid feedback
     }
 
-    for (const auto& entry : outputs_) {
-        if (entry.device_id == sel.id) {
-            return WAVESYNC_OK; // Already active
-        }
+    auto old = std::find_if(outputs_.begin(), outputs_.end(),
+        [&](const auto& entry) { return entry.device_id == sel.id; });
+    if (old != outputs_.end()) {
+        if (old->device->is_running()) return WAVESYNC_OK;
+        auto dying = old->device;
+        outputs_.erase(old);
+        publish_outputs_locked();
+        dying->stop();
     }
 
     IMMDevice* mm_device = nullptr;
@@ -630,7 +634,8 @@ WaveSyncResult Engine::get_status(WaveSyncEngineStatus* status) {
         status->frames_captured = capture_->frames_captured();
     }
 
-    status->output_count = static_cast<int32_t>(outputs_.size());
+    status->output_count = static_cast<int32_t>(std::count_if(outputs_.begin(), outputs_.end(),
+        [](const auto& entry) { return entry.device->is_running(); }));
 
     uint64_t total_underruns = 0;
     uint64_t total_overruns = 0;

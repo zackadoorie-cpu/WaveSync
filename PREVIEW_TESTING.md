@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.28 — hardware test
+# WaveSync Enhanced 1.2.0-preview.29 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -12,6 +12,15 @@ Based on WaveSync by Indal Singh; MIT license included. This is an unsigned deve
 8. To roll back, exit preview and launch the original WaveSync. Preview profiles live under %LOCALAPPDATA%\WaveSyncEnhanced\profiles.json. No installer or automatic startup changes.
 
 CI verifies compilation and deterministic persistence/native ring buffer tests, not physical audio quality.
+
+## Preview 29 — interface and playback health
+
+- Mixer shows selected speakers first. Use Show inactive to enable a new speaker or configure an unused one. Rename sets a local display name; Windows IDs, routing and profile fingerprints stay unchanged.
+- Check Settings & diagnostics for startup, routing, AutoSync, Undo AutoSync, queue stabilization and both update paths. Copy report while playing, after a pause and after Bluetooth reconnection.
+- Verify the tray volume submenu changes the indicated speaker, including Windows master volume for the default endpoint. Test at modest volume. If the default changes while the menu is open, the change is refused.
+- Buffer diagnostics count starvation episodes rather than every silent render callback while buffering. Paused sources can still produce one episode. This does not measure audible glitches. Play, pause, resume, change delays and reconnect a Bluetooth speaker to verify stability.
+- Replacing a profile warns when previously stored devices are disconnected. Reconnect them first to preserve those settings. Speaker names and profiles remain on disk if rolling back.
+- Preview 29 retains Preview 28 update behavior and ABI. Physical Windows endpoint tests are required before calling this a stable release.
 
 ## Preview 28 — mixer and stability checks
 

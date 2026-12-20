@@ -107,6 +107,16 @@ internal static class Program
             IsVirtualCable = i == 1, ControlsExpanded = true, Leveling = true, EqEnabled = true,
             Protect = true, HighPassHz = 500, DynamicsMode = 2, QueueHealth = "Queue 50 ms · steady"
         }).ToArray();
+        var inactive = new DeviceItem { Id="inactive", Name="Unused monitor", IsSelected=false };
+        Check(!inactive.VisibleInMixer(false) && inactive.VisibleInMixer(true) && !inactive.ShowMixerControls,"inactive collapsed");
+        inactive.ControlsExpanded = true;
+        Check(inactive.ShowMixerControls,"inactive controls accessible");
+        inactive.IsSelected = true;
+        Check(inactive.VisibleInMixer(false) && inactive.DisplayOrder == 1,"selection changes list group");
+        inactive.Alias = "Desk monitor";
+        Check(inactive.DisplayName == "Desk monitor" && inactive.Snapshot().Name == "Unused monitor","alias preserves Windows name");
+        inactive.Alias = null;
+        Check(inactive.DisplayName == "Unused monitor","restored name");
         devices.ItemsSource = models;
         foreach (var size in new[] { new Size(600, 430), new Size(780, 660), new Size(1200, 800) })
         {
@@ -123,8 +133,35 @@ internal static class Program
             scroll.ScrollToBottom();
             view.UpdateLayout();
             Flush();
-            Check(scroll.VerticalOffset > 0, "can reach routing and AutoSync");
+            Check(scroll.VerticalOffset > 0, "can reach last speaker");
         }
+
+        var settings = (ScrollViewer)view.FindName("SettingsPanel");
+        scroll.Visibility = Visibility.Collapsed;
+        settings.Visibility = Visibility.Visible;
+        var profile = (ComboBox)view.FindName("ProfileBox");
+        profile.ItemsSource = new[] {"Music", "Dialogue"};
+        view.Measure(new Size(600,430));
+        view.Arrange(new Rect(new Size(600,430)));
+        view.UpdateLayout();
+        Flush();
+        profile.ApplyTemplate();
+        Check(profile.Template.FindName("PART_EditableTextBox",profile) is TextBox editor &&
+              editor.Visibility == Visibility.Visible,"editable profile picker template");
+        profile.SelectedIndex = 1;
+        Flush();
+        Check(profile.Text == "Dialogue","dark profile picker selection");
+        profile.Text = "New profile";
+        Flush();
+        Check(profile.Text == "New profile","dark profile picker remains editable");
+        var update = (Button)view.FindName("UpdateBtn");
+        var zip = (Button)view.FindName("LocalUpdateBtn");
+        Check(settings.Visibility == Visibility.Visible && update.Visibility == Visibility.Visible && zip.Visibility == Visibility.Visible && update.ActualHeight >= 24 && zip.ActualWidth > 70,"both updater paths visible in settings");
+        Check(settings.ScrollableHeight > 0,"settings scrollable");
+        settings.ScrollToBottom();
+        view.UpdateLayout();
+        Flush();
+        Check(settings.VerticalOffset > 0,"all settings reachable");
     }
 
     private static T Make<T>(XDocument doc,string attribute,string property,DeviceItem model) where T:FrameworkElement

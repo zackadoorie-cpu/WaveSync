@@ -98,6 +98,37 @@ static void test_delay_reduction_near_empty() {
     EXPECT_TRUE(out[0] == 4);
 }
 
+static void test_starvation_episodes() {
+    using wavesync::ReadState;
+    RingBuffer rb(128, 1, 8);
+    ReadState state;
+    float data[64] = {};
+    for (int i=0; i<40000; ++i) {
+        EXPECT_EQ(rb.read(data,4,&state),0u);
+        EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    }
+    rb.write(data,12);
+    EXPECT_EQ(rb.read(data,8,&state),8u);
+    EXPECT_TRUE(state == ReadState::Ready);
+    EXPECT_EQ(rb.read(data,8,&state),4u);
+    EXPECT_TRUE(state == ReadState::Starved);
+    for (int i=0; i<40000; ++i) {
+        EXPECT_EQ(rb.read(data,4,&state),0u);
+        EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    }
+    rb.write(data,8);
+    EXPECT_EQ(rb.read(data,4,&state),4u);
+    rb.set_delay_frames(32);
+    EXPECT_EQ(rb.read(data,4,&state),0u);
+    EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    rb.write(data,36);
+    EXPECT_EQ(rb.read(data,4,&state),4u);
+    EXPECT_TRUE(state == ReadState::Ready);
+    rb.reset();
+    EXPECT_EQ(rb.read(data,4,&state),0u);
+    EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+}
+
 static void test_spsc_stress() {
     RingBuffer rb(48000, 2, 0);
     std::atomic<bool> done{false};
@@ -132,6 +163,7 @@ int main() {
     test_producer_never_moves_read_on_overrun();
     test_preroll_blocks_read();
     test_delay_reduction_near_empty();
+    test_starvation_episodes();
     test_spsc_stress();
 
     if (g_failures == 0) {

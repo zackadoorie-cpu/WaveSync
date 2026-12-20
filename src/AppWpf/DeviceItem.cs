@@ -58,7 +58,46 @@ public class DeviceItem : INotifyPropertyChanged
     public bool CanAdjustVolume { get; set; } = true;
     public string VolumeHint => IsDefault ? "Windows master volume (all apps on this endpoint)." : "WaveSync output gain.";
     public bool IsPhysical => !IsVirtualCable;
-    public bool ControlsExpanded { get; set; }
+    private bool _controlsExpanded;
+    public bool ControlsExpanded
+    {
+        get => _controlsExpanded;
+        set
+        {
+            if (_controlsExpanded == value) return;
+            _controlsExpanded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ControlsExpanded)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowMixerControls)));
+        }
+    }
+    public bool ShowMixerControls => IsPhysical && (IsSelected || ControlsExpanded);
+    private string? _alias;
+    public string? Alias
+    {
+        get => _alias;
+        set
+        {
+            if (_alias == value) return;
+            _alias = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+        }
+    }
+    public string DisplayName => string.IsNullOrEmpty(Alias) ? Name : Alias;
+    private string _playbackLabel = "";
+    public string PlaybackLabel
+    {
+        get => _playbackLabel;
+        set
+        {
+            if (_playbackLabel == value) return;
+            _playbackLabel = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaybackLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeForeground)));
+        }
+    }
+    internal bool VisibleInMixer(bool includeInactive) => IsDefault || IsSelected || includeInactive;
+    public int DisplayOrder => IsDefault ? 0 : IsSelected ? 1 : 2;
     public string VolumeDisplay => CanAdjustVolume ? $"{VolumePercent:0}%" : "—";
     public string SoundSummary
     {
@@ -83,7 +122,7 @@ public class DeviceItem : INotifyPropertyChanged
 
     public string RoleLabel => IsVirtualCable ? (IsDefault ? "Virtual source · no speaker output" : "Virtual source · select in Windows") : IsDefault ? (!DirectRequestedSelection ? "Windows direct · excluded by profile" : CanAdjustVolume ? "Windows volume · use Speaker routing for delay and effects" : "Windows volume unavailable") : "Secondary output";
 
-    public string BadgeText => IsVirtualCable ? "Source" : IsDefault ? "Default" : (IsSelected ? "Selected" : "Off");
+    public string BadgeText => IsVirtualCable ? "Source" : IsDefault ? "Default" : (IsSelected ? (PlaybackLabel == "Streaming" ? "Active" : "Selected") : "Off");
 
     public Brush BadgeBackground => IsDefault
         ? new SolidColorBrush(Color.FromArgb(40, 0x3E, 0x92, 0xE6))
@@ -91,7 +130,7 @@ public class DeviceItem : INotifyPropertyChanged
 
     public Brush BadgeForeground => IsDefault
         ? new SolidColorBrush(Color.FromRgb(0x8D, 0xCB, 0xFF))
-        : new SolidColorBrush(Color.FromRgb(0xC6, 0xB3, 0xFF));
+        : new SolidColorBrush(PlaybackLabel == "Streaming" ? Color.FromRgb(0x9A, 0xEB, 0xBE) : Color.FromRgb(0xC6, 0xB3, 0xFF));
 
     public bool IsSelected
     {
@@ -102,6 +141,8 @@ public class DeviceItem : INotifyPropertyChanged
             {
                 _isSelected = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowMixerControls)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayOrder)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeText)));
             }
         }

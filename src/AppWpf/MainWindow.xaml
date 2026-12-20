@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WaveSync Enhanced — Preview"
         Icon="app.ico"
-        Height="710" Width="800" UseLayoutRounding="True"
+        Height="700" Width="760" UseLayoutRounding="True"
         MinHeight="480" MinWidth="620"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
@@ -209,11 +209,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,14">
+        <DockPanel Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                <Button Name="LocalUpdateBtn" Content="Install ZIP" Click="OnInstallLocalUpdate" Style="{StaticResource GhostButton}"
-                        ToolTip="Install a trusted update with its SHA-256 checksum without GitHub"/>
+                <Button Name="MixerBtn" Content="Mixer" Click="OnShowMixer" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                <Button Name="SettingsBtn" Content="Settings &amp; diagnostics" Click="OnShowSettings" Style="{StaticResource GhostButton}"/>
             </StackPanel>
             <Border Width="38" Height="38" CornerRadius="10" Margin="0,0,12,0" Background="{StaticResource BrandGradient}">
                 <Image Source="app.ico" Width="28" Height="28"/>
@@ -230,8 +229,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                     <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="8,0,0,0"/>
                     <Button Content="Save" Click="OnSaveProfile" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
-                    <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
-                    <Button Content="Startup settings…" Click="OnStartupSettings" Style="{StaticResource GhostButton}" Margin="14,0,0,0"/>
+                    <Button Content="Manage…" Click="OnShowSettings" Style="{StaticResource GhostButton}" Margin="6,0,0,0" ToolTip="Profile management and startup settings"/>
                 </StackPanel>
                 <ComboBox Name="ProfileBox" IsEditable="True" VerticalContentAlignment="Center" MaxDropDownHeight="240"
                           AutomationProperties.Name="Profile name" ToolTip="Choose a saved profile and click Load, or type a name and click Save."/>
@@ -242,6 +240,9 @@
             <StackPanel>
                 <DockPanel Margin="0,0,6,9">
                     <Button DockPanel.Dock="Right" Name="RefreshBtn" Content="Refresh devices" Click="OnRefreshClick" Style="{StaticResource GhostButton}"/>
+                    <CheckBox DockPanel.Dock="Right" Name="ShowInactiveBox" Content="Show inactive" IsChecked="False"
+                              Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,12,0"
+                              Click="OnShowInactive" ToolTip="Show all available Windows playback devices"/>
                     <TextBlock Text="Speakers" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
                     <TextBlock Name="RoutingText" Text="Direct mode" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
                 </DockPanel>
@@ -265,20 +266,23 @@
                                 <StackPanel>
                                     <DockPanel>
                                         <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  IsEnabled="{Binding IsSecondary}" AutomationProperties.Name="{Binding Name}"
+                                                  IsEnabled="{Binding IsSecondary}" AutomationProperties.Name="{Binding DisplayName}"
                                                   Style="{StaticResource QuietCheckBox}" VerticalAlignment="Center"
                                                   Margin="0,0,12,0" Click="OnDeviceSelectionChanged"/>
+                                        <Button DockPanel.Dock="Right" Content="Rename" Margin="8,0,0,0"
+                                                Visibility="{Binding IsPhysical, Converter={StaticResource VisibleIf}}" Style="{StaticResource GhostButton}"
+                                                Padding="7,3" Click="OnRenameSpeaker" ToolTip="Set a local display name for this speaker"/>
                                         <Border DockPanel.Dock="Right" CornerRadius="6" Padding="9,4" Margin="10,0,0,0"
                                                 VerticalAlignment="Center" Background="{Binding BadgeBackground}">
                                             <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeForeground}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold"/>
                                             <TextBlock Text="{Binding RoleLabel}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </DockPanel>
 
-                                    <Grid Margin="0,6,0,0" Visibility="{Binding IsPhysical, Converter={StaticResource VisibleIf}}">
+                                    <Grid Margin="0,6,0,0" Visibility="{Binding ShowMixerControls, Converter={StaticResource VisibleIf}}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -354,13 +358,13 @@
                                                        Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </Expander>
-                                    <TextBlock Text="{Binding QueueHealth}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                               ToolTip="Software buffer health. This does not measure acoustic latency.">
+                                    <TextBlock Text="{Binding PlaybackLabel}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               ToolTip="{Binding QueueHealth}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Margin" Value="0,6,0,0"/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding QueueHealth}" Value="">
+                                                    <DataTrigger Binding="{Binding PlaybackLabel}" Value="">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -372,16 +376,53 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border Style="{StaticResource Panel}" Margin="0,2,6,2">
+                <TextBlock Name="EmptySpeakersText" Visibility="Collapsed" Text="No speakers selected. Show inactive speakers to choose your outputs."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Row="2" Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+            <StackPanel>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
                     <StackPanel>
+                        <TextBlock Text="Profiles &amp; startup" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                         <WrapPanel>
-                            <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,0"
-                                    ToolTip="Set up managed routing for delay and effects on the Windows default speaker."/>
-                            <Button Content="AutoSync diagnostics…" Click="OnMicrophoneCheck" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
-                            <Button Name="UndoTrialBtn" Content="Undo AutoSync" Click="OnUndoTrial" IsEnabled="False" Style="{StaticResource GhostButton}"/>
+                            <Button Content="Startup settings…" Click="OnStartupSettings" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Delete selected profile…" Click="OnDeleteProfile" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
                         </WrapPanel>
-                        <CheckBox Name="DriftBox" Content="Stabilize output queues for this session (experimental)" Margin="0,10,0,2"
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <TextBlock Text="Speaker routing &amp; AutoSync" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="AutoSync diagnostics…" Click="OnMicrophoneCheck" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="UndoTrialBtn" Content="Undo AutoSync" Click="OnUndoTrial" IsEnabled="False" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <CheckBox Name="DriftBox" Content="Stabilize output queues for this session (experimental)" Margin="0,6,0,2"
                                   Foreground="{StaticResource MutedBrush}" ToolTip="Applies small rate corrections on supported outputs. Stop playback to reset."/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Copy report" Click="OnCopyDiagnostics" Style="{StaticResource GhostButton}"/>
+                            <TextBlock Text="Playback health" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="Starvation episodes count a queue running out of audio after playback begins. Pauses can trigger one episode. These are software metrics, not acoustic measurements."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Name="HealthText" Text="Start playback to view output health." TextWrapping="Wrap" Foreground="{StaticResource TextBrush}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,2">
+                    <StackPanel>
+                        <TextBlock Text="Application updates" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="LocalUpdateBtn" Content="Install ZIP" Click="OnInstallLocalUpdate" Style="{StaticResource GhostButton}" Margin="0,0,0,4"
+                                    ToolTip="Install a trusted update with its SHA-256 checksum without GitHub"/>
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

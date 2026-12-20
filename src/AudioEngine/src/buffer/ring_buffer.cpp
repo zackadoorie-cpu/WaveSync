@@ -71,7 +71,8 @@ void RingBuffer::set_delay_frames(uint32_t delay_frames) {
     target_delay_frames_.store(delay_frames, std::memory_order_release);
 }
 
-uint32_t RingBuffer::read(float* data, uint32_t frame_count) {
+uint32_t RingBuffer::read(float* data, uint32_t frame_count, ReadState* state) {
+    if (state) *state = ReadState::WaitingForBuffer;
     if (!data || frame_count == 0) return 0;
 
     uint32_t target_delay = target_delay_frames_.load(std::memory_order_relaxed);
@@ -108,7 +109,8 @@ uint32_t RingBuffer::read(float* data, uint32_t frame_count) {
 
     // If we haven't reached pre-roll cushion yet, return 0 (render silence)
     if (!prerolled_.load(std::memory_order_acquire)) {
-        if (available_read() < target_cushion) {
+        auto queued = available_read();
+        if (queued == 0 || queued < target_cushion) {
             return 0;
         }
         current_delay_frames_.store(target_delay, std::memory_order_relaxed);
@@ -129,11 +131,15 @@ uint32_t RingBuffer::read(float* data, uint32_t frame_count) {
     samples_to_read = std::min(samples_to_read, available);
     samples_to_read = (samples_to_read / channels_) * channels_;
 
-    if (samples_to_read == 0) {
-        // Starved: temporarily drop preroll to let cushion re-accumulate
+    if (samples_to_read < frame_count * channels_) {
+        // Count the transition into starvation once. Subsequent quiet
+        // render periods wait for the configured cushion to re-accumulate.
+        if (state) *state = ReadState::Starved;
         prerolled_.store(false, std::memory_order_release);
-        return 0;
+    } else if (state) {
+        *state = ReadState::Ready;
     }
+    if (samples_to_read == 0) return 0;
 
     // Read circular buffer
     uint32_t pos = read;

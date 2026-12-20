@@ -21,6 +21,9 @@
 
 namespace wavesync {
 
+// A short data read can be an actual starvation or intentional buffering.
+enum class ReadState { Ready, WaitingForBuffer, Starved };
+
 class RingBuffer {
 public:
     /**
@@ -43,7 +46,7 @@ public:
      * Read audio frames from the buffer (consumer/render thread only).
      * Returns 0 if pre-roll threshold has not been reached yet.
      */
-    uint32_t read(float* data, uint32_t frame_count);
+    uint32_t read(float* data, uint32_t frame_count, ReadState* state = nullptr);
 
     /**
      * Frames currently available to read.

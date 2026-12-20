@@ -228,6 +228,21 @@ try
     Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
     Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
     Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
+    var aliasPath = Path.Combine(root,"aliases.json");
+    var aliases = new SpeakerAliases(aliasPath);
+    Check(aliases.Load().Count == 0,"empty speaker aliases");
+    aliases.Save("usb","Desk speakers");
+    aliases.Save("bt","Lenovo C02");
+    Check(aliases.Load()["USB"] == "Desk speakers" && aliases.Load()["bt"] == "Lenovo C02","speaker names persist by endpoint ID");
+    aliases.Save("usb",null);
+    Check(!aliases.Load().ContainsKey("usb") && aliases.Load().Count == 1,"restore Windows name");
+    Reject(() => aliases.Save("bt","bad\nname"));
+    Check(aliases.Load()["bt"] == "Lenovo C02","invalid alias leaves file intact");
+    File.WriteAllText(aliasPath,"{broken");
+    try { aliases.Save("bt","New"); throw new Exception("Corruption overwritten"); }
+    catch (System.Text.Json.JsonException) { }
+    Check(File.ReadAllText(aliasPath) == "{broken","corrupt alias file preserved");
+
     var stressStore = new ProfileStore(Path.Combine(root, "stress.json"));
     for (int i = 0; i < 250; i++)
     {
