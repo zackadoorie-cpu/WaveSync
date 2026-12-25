@@ -28,10 +28,10 @@ internal static class WindowsStartup
         var expected=enabled?StartupCommand.Build(CurrentExe,minimized):null;
         if(Read()!=expected)throw new InvalidOperationException("Could not verify the startup setting.");
     }
-    internal static void RetargetAfterUpdate(string next)
+    internal static void RetargetAfterUpdate(string previousExe, string next)
     {
         var previous=Read();
-        var replacement=StartupCommand.Retarget(previous,CurrentExe,next);
+        var replacement=StartupCommand.Retarget(previous,previousExe,next);
         if(replacement==null)return;
         if(!File.Exists(next))throw new FileNotFoundException("Updated executable unavailable.",next);
         using var key=Registry.CurrentUser.OpenSubKey(KeyPath,true)
