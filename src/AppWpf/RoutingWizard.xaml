@@ -5,7 +5,7 @@
     MaxHeight="780" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
     Background="#101322" Foreground="#F0F2FA" FontFamily="Segoe UI" FontSize="13">
     <Window.Resources>
-        <Style TargetType="Button">
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="11,8"/>
             <Setter Property="Margin" Value="0,0,8,6"/>
             <Setter Property="MinHeight" Value="32"/>

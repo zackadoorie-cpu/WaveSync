@@ -105,7 +105,7 @@ struct ManagedProbePath{
         if(FAILED(hr))return WAVESYNC_ERROR_AUDIO_CLIENT;
         channels=capture.channels();
         if(!channels||channels>32||capture.sample_rate()<8000||capture.sample_rate()>384000)return WAVESYNC_ERROR_FORMAT;
-        hr=output.initialize(target.get(),target_id,channels,capture.sample_rate());
+        hr=output.initialize(target.get(),target_id,channels,capture.sample_rate(),false);
         if(FAILED(hr))return WAVESYNC_ERROR_AUDIO_CLIENT;
         output.set_volume(1.f);output.set_delay_ms(0);
         if(FAILED(output.start()))return WAVESYNC_ERROR_AUDIO_CLIENT;

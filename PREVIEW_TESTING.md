@@ -1,4 +1,4 @@
-# WaveSync Enhanced 1.2.0-preview.24 — hardware test
+# WaveSync Enhanced 1.2.0-preview.30 — hardware test
 
 Based on WaveSync by Indal Singh; MIT license included. This is an unsigned development preview, not a stable release or installer.
 
@@ -12,6 +12,32 @@ Based on WaveSync by Indal Singh; MIT license included. This is an unsigned deve
 8. To roll back, exit preview and launch the original WaveSync. Preview profiles live under %LOCALAPPDATA%\WaveSyncEnhanced\profiles.json. No installer or automatic startup changes.
 
 CI verifies compilation and deterministic persistence/native ring buffer tests, not physical audio quality.
+
+## Preview 30 — Windows integration and final regression
+
+- Keep Preview 29 for rollback. The audio engine, profile format, update logic and startup authorization are unchanged.
+- In Settings & diagnostics, open the app/profile folders and Windows sound/startup settings. Create a Start menu shortcut only after extracting to a permanent folder. Search Start for WaveSync Enhanced; launching again should reopen the existing instance without starting another engine. Create/update the shortcut again after moving/updating the portable version. Remove shortcut deletes only that link, not the app.
+- Close to tray, reopen by clicking the tray icon or Start shortcut, and test while maximized and with a modal dialog open. Verify Windows sign-out/restart is not blocked. Test the startup profile and tray behavior after sign-in. Exit the old build before first launching this one.
+- On Windows 10 and 11 hardware: sleep/resume with USB and Bluetooth playback, switch the Windows default, disconnect/reconnect, and repeat start/stop. Check for clean playback or an explicit disconnected status; restart playback manually if Windows invalidates the output. Check 100%, 125%, and 150% display scaling. CI does not emulate these physical/OS interactions.
+- Windows CI verifies actual temporary shell links and session-local instance signaling, including a second process. It never writes real Start menu or startup entries. Stress tests repeat mixer edits, profile rewrites, queue checks and native audio processing.
+
+## Preview 29 — interface and playback health
+
+- Mixer shows selected speakers first. Use Show inactive to enable a new speaker or configure an unused one. Rename sets a local display name; Windows IDs, routing and profile fingerprints stay unchanged.
+- Check Settings & diagnostics for startup, routing, AutoSync, Undo AutoSync, queue stabilization and both update paths. Copy report while playing, after a pause and after Bluetooth reconnection.
+- Verify the tray volume submenu changes the indicated speaker, including Windows master volume for the default endpoint. Test at modest volume. If the default changes while the menu is open, the change is refused.
+- Buffer diagnostics count starvation episodes rather than every silent render callback while buffering. Paused sources can still produce one episode. This does not measure audible glitches. Play, pause, resume, change delays and reconnect a Bluetooth speaker to verify stability.
+- Replacing a profile warns when previously stored devices are disconnected. Reconnect them first to preserve those settings. Speaker names and profiles remain on disk if rolling back.
+- Preview 29 retains Preview 28 update behavior and ABI. Physical Windows endpoint tests are required before calling this a stable release.
+
+## Preview 28 — mixer and stability checks
+
+- Keep Preview 27 available for rollback. Both versions share saved profiles. Save experiments under a new name.
+- Load a profile that excludes the Windows default. Choose **Include default for this session** to keep Windows playback and enable Start with your other speakers. Reload the profile to revert. This does not change Windows defaults or automatically save the profile.
+- Resize to the minimum window size. Expand Sound controls, change volume, delay, EQ, loudness, dynamics and clip guard. Refresh and reload a saved profile. Verify the Windows default has only master volume and a virtual source has no gain control.
+- At low volume, play through USB, monitor and Bluetooth. Change delay back to zero during quiet passages, toggle speakers and reconnect Bluetooth. Check for repeated audio, dropouts or a mismatch between selected and active outputs.
+- Test the optional queue stabilization with a fresh start on a supporting endpoint. Check for baseline learning or an unavailable message. Stop and verify that the option resets.
+- Check updates and offline ZIP staging retain Preview 27 behavior. A feature build can be newer than the latest published release.
 
 ## Preview 2 checks
 - Adjust Lenovo as Windows default while idle and streaming; Windows volume should follow. Change Windows volume externally then Refresh devices to read it. Mute is not changed. Delay remains unavailable for direct playback; use another default if Lenovo needs managed delay.
@@ -82,3 +108,12 @@ Optional named saved profile loads only on a registered Windows startup invocati
 
 ## Preview 24 — experimental queue stabilization
 Optional session-only checkbox, off by default and reset at stop. Requests shared WASAPI RATEADJUST at stream creation; if rejected, retries original initialization. The non-real-time UI telemetry loop learns a nominal 10-second queue baseline then issues bounded +/-250 ppm proportional corrections with 25 ppm steps and 5 ms deadband every approximately five seconds. Faults, delay changes, gaps or generation changes reset observation. Unsupported endpoints stay nominal; failure to restore an applied correction stops playback. No profile or startup autoplay integration, no microphone, no Windows defaults or master volume changes. Direct Windows endpoint untouched. Test wired/Bluetooth sustained playback, stop/restart, delay change, hotplug and unsupported format fallback; compare with checkbox off. Queue stabilization is not acoustic sync or proof of hardware clock accuracy. CI tests synthetic controller behavior, not physical output.
+
+## Preview 25 — updater recovery hotfix
+Release metadata and checksum fetches have bounded 12-second attempts, up to three attempts for transient errors only, short backoff, and bounded response sizes. Package transfer has a five-minute deadline covering headers and body. Forbidden/rate-limited responses and invalid checksums are not retried. Errors present a readable summary and explicit browser fallback to the official releases page; current version and executable path tooltip help detect old shortcuts. Existing SHA-256, side-by-side install and profile safeguards remain. Test offline, transient disconnect, forbidden/rate limit, old shortcut, manual download, update and startup retarget. No attempt to bypass proxy/firewall or change OS settings. CI mocks network responses; actual network reachability remains dependent on PC/network.
+
+## Preview 26 — offline update recovery
+Install ZIP accepts a newer official package with a separately trusted SHA-256 checksum, stages and verifies without any network, and uses the existing update launch and startup handoff. Normal update discovery attempts the standard OS route first then IPv4-only transport on transient failures. System proxy and HTTPS certificate validation are retained; no OS settings changed. An inaccessible GitHub host can still prevent online updates; offline installation works independently. Test checksum mismatch, downgrade rejection, offline installation, retained profiles and startup migration. Synthetic tests cover fallback and local package staging.
+
+## Preview 27 — restore original online updater transport
+Restores the standard HttpClient, original ten-minute timeout, original release metadata request, and original complete online download implementation from Preview 24. Removes experimental IPv4 callback and short retry deadlines from Preview 25/26. Keeps version visibility, error reporting and verified offline ZIP installation. The original Preview 19/23/24 updater source had identical Git blob IDs. No OS network settings, proxies, DNS, TLS policy, profiles or audio engine changes. Restoring the transport does not repair an external connectivity failure; validate on the affected PC.
