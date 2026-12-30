@@ -14,6 +14,7 @@ public class TrayIconManager : IDisposable
     private readonly MainWindow _mainWindow;
     private readonly ToolStripMenuItem _toggleSyncItem;
     private readonly ToolStripMenuItem _profilesItem;
+    private readonly ToolStripMenuItem _volumeItem;
     private readonly ContextMenuStrip _contextMenu;
     private bool _firstMinimizeShown = false;
 
@@ -37,7 +38,7 @@ public class TrayIconManager : IDisposable
             }
             else
             {
-                string exePath = Path.Combine(AppContext.BaseDirectory, "WaveSync.exe");
+                string exePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "WaveSyncEnhanced.exe");
                 if (File.Exists(exePath))
                 {
                     _notifyIcon.Icon = Icon.ExtractAssociatedIcon(exePath) ?? SystemIcons.Application;
@@ -56,7 +57,7 @@ public class TrayIconManager : IDisposable
         // Context Menu
         var contextMenu = _contextMenu = new ContextMenuStrip();
 
-        var openItem = new ToolStripMenuItem("Open WaveSync")
+        var openItem = new ToolStripMenuItem("Open WaveSync Enhanced")
         {
             Font = new System.Drawing.Font(contextMenu.Font, System.Drawing.FontStyle.Bold)
         };
@@ -67,9 +68,12 @@ public class TrayIconManager : IDisposable
 
         _profilesItem = new ToolStripMenuItem("Saved profiles");
         _profilesItem.DropDownOpening += (_,_) => RefreshProfileMenu();
+        _volumeItem = new ToolStripMenuItem("Speaker volume");
+        _volumeItem.DropDownOpening += (_,_) => RefreshVolumeMenu();
         contextMenu.Opening += (_,_) =>
         {
             _profilesItem.Enabled = _mainWindow.CanSwitchProfile;
+            _volumeItem.Enabled = _mainWindow.CanSwitchProfile;
             if (_profilesItem.Enabled) RefreshProfileMenu();
         };
 
@@ -96,20 +100,43 @@ public class TrayIconManager : IDisposable
         contextMenu.Items.Add(openItem);
         contextMenu.Items.Add(_toggleSyncItem);
         contextMenu.Items.Add(_profilesItem);
+        contextMenu.Items.Add(_volumeItem);
         contextMenu.Items.Add(new ToolStripSeparator());
         contextMenu.Items.Add(aboutItem);
         contextMenu.Items.Add(exitItem);
 
         _notifyIcon.ContextMenuStrip = contextMenu;
 
-        // Left-click / double-click toggles the window
+        // A single left click always opens the window; double clicking cannot hide it.
         _notifyIcon.MouseClick += (s, e) =>
         {
             if (e.Button == MouseButtons.Left)
             {
-                ToggleWindow();
+                ShowWindow();
             }
         };
+    }
+
+    private void RefreshVolumeMenu()
+    {
+        while (_volumeItem.DropDownItems.Count > 0)
+        {
+            var item = _volumeItem.DropDownItems[0];
+            _volumeItem.DropDownItems.RemoveAt(0);
+            item.Dispose();
+        }
+        foreach (var speaker in _mainWindow.GetTrayVolumes())
+        {
+            var item = new ToolStripMenuItem($"{TrayProfiles.MenuLabel(speaker.Label)} · {speaker.Volume}%");
+            foreach (int delta in new[] {-10,-5,5,10})
+            {
+                var adjust = new ToolStripMenuItem($"{delta:+0;-0}%");
+                adjust.Click += (_,_) => _mainWindow.AdjustTrayVolume(speaker.Id,speaker.Direct,delta);
+                item.DropDownItems.Add(adjust);
+            }
+            _volumeItem.DropDownItems.Add(item);
+        }
+        if (_volumeItem.DropDownItems.Count == 0) _volumeItem.DropDownItems.Add(new ToolStripMenuItem("No selected speakers") { Enabled = false });
     }
 
     private void RefreshProfileMenu()
@@ -169,21 +196,7 @@ public class TrayIconManager : IDisposable
 
     public void ShowWindow()
     {
-        _mainWindow.Show();
-        _mainWindow.WindowState = WindowState.Normal;
-        _mainWindow.Activate();
-    }
-
-    public void ToggleWindow()
-    {
-        if (_mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized)
-        {
-            _mainWindow.Hide();
-        }
-        else
-        {
-            ShowWindow();
-        }
+        _mainWindow.ShowExistingWindow();
     }
 
     public void Dispose()

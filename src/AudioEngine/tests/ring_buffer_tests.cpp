@@ -63,13 +63,70 @@ static void test_producer_never_moves_read_on_overrun() {
 
 static void test_preroll_blocks_read() {
     RingBuffer rb(4800, 2, 100);
-    float in[40] = {};
+    float in[200] = {};
     rb.write(in, 20); // 20 frames < 100 preroll
     float out[40] = {};
     EXPECT_EQ(rb.read(out, 20), 0u);
 
     rb.write(in, 100);
     EXPECT_TRUE(rb.read(out, 20) > 0);
+}
+
+static void test_delay_reduction_near_empty() {
+    RingBuffer rb(16, 1, 2);
+    float in[] = {1,2,3,4,5,6,7,8};
+    float out[16] = {};
+    rb.set_delay_frames(6);
+    EXPECT_EQ(rb.write(in, 8), 8u);
+    EXPECT_EQ(rb.read(out, 7), 7u);
+    EXPECT_EQ(rb.available_read(), 1u);
+    rb.set_delay_frames(0);
+    EXPECT_EQ(rb.read(out, 16), 0u);
+    EXPECT_EQ(rb.available_read(), 0u);
+    EXPECT_EQ(rb.write(in, 1), 1u);
+    EXPECT_EQ(rb.read(out, 1), 0u);
+    EXPECT_EQ(rb.write(in + 1, 1), 1u);
+    EXPECT_EQ(rb.read(out, 16), 2u);
+    EXPECT_TRUE(out[0] == 1 && out[1] == 2);
+
+    // A normal decrease discards exactly the requested frames.
+    rb.set_delay_frames(4);
+    EXPECT_EQ(rb.write(in, 8), 8u);
+    EXPECT_EQ(rb.read(out, 1), 1u);
+    rb.set_delay_frames(2);
+    EXPECT_EQ(rb.read(out, 1), 1u);
+    EXPECT_TRUE(out[0] == 4);
+}
+
+static void test_starvation_episodes() {
+    using wavesync::ReadState;
+    RingBuffer rb(128, 1, 8);
+    ReadState state;
+    float data[64] = {};
+    for (int i=0; i<40000; ++i) {
+        EXPECT_EQ(rb.read(data,4,&state),0u);
+        EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    }
+    rb.write(data,12);
+    EXPECT_EQ(rb.read(data,8,&state),8u);
+    EXPECT_TRUE(state == ReadState::Ready);
+    EXPECT_EQ(rb.read(data,8,&state),4u);
+    EXPECT_TRUE(state == ReadState::Starved);
+    for (int i=0; i<40000; ++i) {
+        EXPECT_EQ(rb.read(data,4,&state),0u);
+        EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    }
+    rb.write(data,8);
+    EXPECT_EQ(rb.read(data,4,&state),4u);
+    rb.set_delay_frames(32);
+    EXPECT_EQ(rb.read(data,4,&state),0u);
+    EXPECT_TRUE(state == ReadState::WaitingForBuffer);
+    rb.write(data,36);
+    EXPECT_EQ(rb.read(data,4,&state),4u);
+    EXPECT_TRUE(state == ReadState::Ready);
+    rb.reset();
+    EXPECT_EQ(rb.read(data,4,&state),0u);
+    EXPECT_TRUE(state == ReadState::WaitingForBuffer);
 }
 
 static void test_spsc_stress() {
@@ -105,6 +162,8 @@ int main() {
     test_basic_write_read();
     test_producer_never_moves_read_on_overrun();
     test_preroll_blocks_read();
+    test_delay_reduction_near_empty();
+    test_starvation_episodes();
     test_spsc_stress();
 
     if (g_failures == 0) {

@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -19,8 +20,19 @@ internal static class ReleaseUpdater
     private const string Repo = "zackadoorie-cpu/WaveSync";
     private const long MaxZip = 250L * 1024 * 1024;
     private const long MaxExtract = 1024L * 1024 * 1024;
+    internal const string ReleasesPage = "https://github.com/" + Repo + "/releases";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
     static ReleaseUpdater() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("WaveSyncEnhanced-Updater/1.0"); }
+
+    internal static string Explain(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } =>
+            "GitHub refused or rate-limited the request. Try again later or use your browser.",
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "The release or asset was not found.",
+        OperationCanceledException => "The GitHub request timed out or was cancelled.",
+        HttpRequestException => "Could not reach GitHub or its download server.",
+        _ => "The update could not be completed."
+    };
 
     public static string CurrentVersion => (Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
@@ -45,13 +57,18 @@ internal static class ReleaseUpdater
     {
         using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases?per_page=50").ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        return SelectRelease(await response.Content.ReadAsStringAsync().ConfigureAwait(false),CurrentVersion);
+    }
+
+    internal static UpdateRelease? SelectRelease(string content,string currentVersion)
+    {
+        using var json = JsonDocument.Parse(content);
         UpdateRelease? best = null;
         foreach (var release in json.RootElement.EnumerateArray())
         {
             if (release.GetProperty("draft").GetBoolean()) continue;
             var tag = release.GetProperty("tag_name").GetString() ?? "";
-            if (!tag.StartsWith("v", StringComparison.Ordinal) || ParseVersion(tag) is null || Compare(tag, CurrentVersion) <= 0) continue;
+            if (!tag.StartsWith("v", StringComparison.Ordinal) || ParseVersion(tag) is null || Compare(tag, currentVersion) <= 0) continue;
             var version = tag[1..];
             var zip = $"WaveSyncEnhanced-{version}-win-x64.zip";
             var hash = zip + ".sha256";
@@ -112,6 +129,67 @@ internal static class ReleaseUpdater
         catch
         {
             try { Directory.Delete(stage, true); } catch { }
+            throw;
+        }
+    }
+    private static async Task<string> VerifyExtractAsync(string zipPath,string install,string hash)
+    {
+        if(!Regex.IsMatch(hash,"^[A-Fa-f0-9]{64}$"))throw new InvalidDataException("Invalid package checksum.");
+        await using(var stream=File.OpenRead(zipPath))
+        {
+            var actual=Convert.ToHexString(await SHA256.HashDataAsync(stream).ConfigureAwait(false));
+            if(!string.Equals(actual,hash,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Update checksum mismatch.");
+        }
+        using(var archive=ZipFile.OpenRead(zipPath))
+        {
+            if(archive.Entries.Count>3000||archive.Entries.Sum(e=>e.Length)>MaxExtract)throw new InvalidDataException("Update archive too large.");
+            archive.ExtractToDirectory(install);
+        }
+        var exe=Path.Combine(install,"WaveSyncEnhanced.exe");
+        if(!File.Exists(exe)||!File.Exists(Path.Combine(install,"WaveSyncEngine.dll")))throw new InvalidDataException("Incomplete update.");
+        File.Delete(zipPath);
+        return exe;
+    }
+
+    internal static string LocalVersion(string path,string current)
+    {
+        var match=Regex.Match(Path.GetFileName(path),@"^WaveSyncEnhanced-(\d{1,5}\.\d{1,5}\.\d{1,5}(?:-preview\.\d{1,8})?)-win-x64\.zip$",RegexOptions.CultureInvariant);
+        if(!match.Success||ParseVersion(match.Groups[1].Value)==null||Compare(match.Groups[1].Value,current)<=0)
+            throw new InvalidDataException("Choose a newer official WaveSync Windows x64 ZIP.");
+        return match.Groups[1].Value;
+    }
+
+    public static Task<string> InstallLocalAsync(string path,string checksum)=>StageLocalAsync(path,checksum,CurrentVersion,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WaveSyncEnhanced","versions"));
+
+    internal static async Task<string> StageLocalAsync(string path,string checksum,string current,string root)
+    {
+        var version=LocalVersion(path,current);
+        checksum=checksum.Trim();
+        if(!Regex.IsMatch(checksum,"^[A-Fa-f0-9]{64}$"))throw new InvalidDataException("Invalid package checksum.");
+        if(new FileInfo(path).Length is <=0 or >MaxZip)throw new InvalidDataException("Invalid package size.");
+        Directory.CreateDirectory(root);
+        var stage=Path.Combine(root,version+"-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stage);
+        try
+        {
+            var zipPath=Path.Combine(stage,"package.zip");
+            await using(var source=File.OpenRead(path))
+            await using(var target=File.Create(zipPath))
+            {
+                var buffer=new byte[65536];long total=0;int n;
+                while((n=await source.ReadAsync(buffer.AsMemory()).ConfigureAwait(false))!=0)
+                {
+                    total+=n;
+                    if(total>MaxZip)throw new InvalidDataException("Update too large.");
+                    await target.WriteAsync(buffer.AsMemory(0,n)).ConfigureAwait(false);
+                }
+            }
+            return await VerifyExtractAsync(zipPath,Path.Combine(stage,"app"),checksum).ConfigureAwait(false);
+        }
+        catch
+        {
+            try{Directory.Delete(stage,true);}catch{}
             throw;
         }
     }

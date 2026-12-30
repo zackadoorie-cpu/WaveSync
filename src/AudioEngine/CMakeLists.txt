@@ -113,3 +113,8 @@ add_test(NAME MeasurementWindowTests COMMAND WaveSyncMeasurementWindowTests)
 add_executable(WaveSyncManagedProbeGuardTests tests/managed_probe_guard_tests.cpp)
 target_include_directories(WaveSyncManagedProbeGuardTests PRIVATE src)
 add_test(NAME ManagedProbeGuardTests COMMAND WaveSyncManagedProbeGuardTests)
+
+add_executable(WaveSyncPlaybackStressTests tests/playback_stress_tests.cpp src/buffer/ring_buffer.cpp)
+target_include_directories(WaveSyncPlaybackStressTests PRIVATE src)
+add_test(NAME PlaybackStressTests COMMAND WaveSyncPlaybackStressTests)
+set_tests_properties(PlaybackStressTests PROPERTIES TIMEOUT 120)

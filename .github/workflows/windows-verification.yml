@@ -69,6 +69,7 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+      actions: read
     concurrency:
       group: wavesync-preview-publish
       cancel-in-progress: false
@@ -76,11 +77,65 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_VERSION: ${{ needs.windows.outputs.version }}
     steps:
+      # Preview 30 was already exercised on a physical PC. Publish the exact
+      # verified portable package and matching setup, rather than rebuilding
+      # either for this release. Future versions use the normal CI package.
+      - name: Publish verified Preview 30 portable and installer
+        if: needs.windows.outputs.version == '1.2.0-preview.30'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:RELEASE_VERSION"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; not replacing assets."; exit 0 }
+          function Get-VerifiedArtifact([string]$id, [string]$path, [string]$expected) {
+            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$id/zip"
+            Invoke-WebRequest -Uri $uri -Headers @{Authorization="Bearer $env:GH_TOKEN"; Accept="application/vnd.github+json"} -OutFile $path
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw "Artifact hash mismatch: $id" }
+          }
+          $zip = "WaveSyncEnhanced-$env:RELEASE_VERSION-win-x64.zip"
+          $zipSha = '894ba19a5a67a74d32ae31f8f33203af2fe8ad72c1bc50137e8cea024d3ef471'
+          Get-VerifiedArtifact '17375176337' $zip $zipSha
+          $zipSha | Set-Content "$zip.sha256" -Encoding ascii
+          $setupZip = Join-Path $env:RUNNER_TEMP 'verified-setup.zip'
+          Get-VerifiedArtifact '17379013478' $setupZip '7f867dd2da961fa6bc5df5a18c7dc50df1563d0fa4a93cf543f113774073f3af'
+          $setupDir = Join-Path $env:RUNNER_TEMP 'verified-setup'
+          Expand-Archive -LiteralPath $setupZip -DestinationPath $setupDir
+          $setup = "WaveSyncEnhanced-$env:RELEASE_VERSION-win-x64-Setup.exe"
+          Copy-Item (Join-Path $setupDir $setup) $setup
+          $setupSha = '1861ca361b4929215c572d025f0ca9b0c6550647abce95d6721e53a6dc0ac9b4'
+          if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant() -ne $setupSha) { throw "Installer hash mismatch" }
+          if ((Get-Content (Join-Path $setupDir "$setup.sha256") -Raw).Trim() -ne $setupSha) { throw "Installer checksum mismatch" }
+          $setupSha | Set-Content "$setup.sha256" -Encoding ascii
+          $files = @($zip, "$zip.sha256", $setup, "$setup.sha256")
+          $notes = @(
+            'Preview 30: field-tested Windows x64 application, unchanged from the verified build.'
+            ''
+            'Existing users: Check updates uses the ZIP and SHA-256 assets. If the installed app already reports Preview 30, no update is necessary. Install ZIP is the offline alternative in supported builds.'
+            'New users: download the standalone Setup.exe. Exit WaveSync Enhanced from its tray first. The installer is per-user, includes the runtime, and preserves profiles. Reapply auto-start preferences in the installed app if needed.'
+            'Choosing Setup.exe for the first time is optional; the in-app updater continues to use side-by-side portable packages.'
+            ''
+            'Unsigned preview. Windows CI, install/repair/uninstall, and payload verification passed. No audio engine or updater changes from tested Preview 30. Physical audio hardware remains user-tested.'
+          ) -join "`n"
+          # Upload all four assets to a draft. Only publish when the exact
+          # names, sizes are recorded.
+          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --draft --title "WaveSync Enhanced $env:RELEASE_VERSION" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "Draft creation/upload failed" }
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets,isDraft | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$release.isDraft -or $release.assets.Count -ne $files.Count) { throw "Draft asset verification failed" }
+          foreach ($file in $files) {
+            $asset = @($release.assets | Where-Object { $_.name -ceq $file })
+            if ($asset.Count -ne 1 -or $asset[0].size -ne (Get-Item -LiteralPath $file).Length) { throw "Asset missing or incorrect: $file" }
+          }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }
       - uses: actions/download-artifact@v4
+        if: needs.windows.outputs.version != '1.2.0-preview.30'
         with:
           name: WaveSyncEnhanced-${{ needs.windows.outputs.version }}-win-x64
           path: package
       - name: Publish tested preview once
+        if: needs.windows.outputs.version != '1.2.0-preview.30'
         shell: pwsh
         run: |
           $tag = "v$env:RELEASE_VERSION"

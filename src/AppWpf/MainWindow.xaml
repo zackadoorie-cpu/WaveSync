@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WaveSync Enhanced — Preview"
         Icon="app.ico"
-        Height="670" Width="760"
+        Height="700" Width="760" UseLayoutRounding="True"
         MinHeight="480" MinWidth="620"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
@@ -15,7 +15,7 @@
     <Window.Resources>
         <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#3E92E6" Offset="0"/>
-            <GradientStop Color="#7835F3" Offset="1"/>
+            <GradientStop Color="#7651E9" Offset="1"/>
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="ActionGradient" StartPoint="0,0" EndPoint="1,0">
@@ -29,25 +29,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Ellipse Fill="#F4F6FC" Stroke="#7835F3" StrokeThickness="2"/>
+                        <Ellipse Fill="#F4F6FC" Stroke="#7651E9" StrokeThickness="2"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <Style x:Key="QuietSlider" TargetType="Slider">
-            <Setter Property="Height" Value="18"/>
+            <Setter Property="Height" Value="24"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center">
-                            <Border Height="3" CornerRadius="1.5" Background="#1E243C"/>
+                        <Grid VerticalAlignment="Center" Background="Transparent">
+                            <Border Height="4" CornerRadius="1.5" Background="#1E243C"/>
                             <Track x:Name="PART_Track">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
                                         <RepeatButton.Template>
                                             <ControlTemplate>
-                                                <Border Height="3" CornerRadius="1.5,0,0,1.5" Background="#7835F3"/>
+                                                <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="#9377FF"/></Grid>
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -59,13 +59,18 @@
                                     <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
                                         <RepeatButton.Template>
                                             <ControlTemplate>
-                                                <Border Height="3" Background="Transparent"/>
+                                                <Border Background="Transparent"/>
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
                                 </Track.IncreaseRepeatButton>
                             </Track>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -85,13 +90,16 @@
                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.52"/>
+                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Box" Property="Background" Value="#7835F3"/>
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#7835F3"/>
+                                <Setter TargetName="Box" Property="Background" Value="#7651E9"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#7651E9"/>
                                 <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#9B6CFF"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#B6A0FF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -101,10 +109,10 @@
 
         <Style x:Key="GhostButton" TargetType="Button">
             <Setter Property="Background" Value="#12162A"/>
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="#D8DDF2"/>
             <Setter Property="BorderBrush" Value="#2A3150"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Padding" Value="11,7"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Template">
@@ -119,8 +127,11 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.52"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7835F3"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7651E9"/>
                                 <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -131,7 +142,7 @@
 
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Height" Value="46"/>
+            <Setter Property="Height" Value="42"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -144,6 +155,9 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.52"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
                             </Trigger>
@@ -155,223 +169,298 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <BooleanToVisibilityConverter x:Key="VisibleIf"/>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Reading" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="#C8B8FF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushKey}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+        <Style x:Key="Speaker" TargetType="Border" BasedOn="{StaticResource Panel}">
+            <Setter Property="Margin" Value="0,0,6,8"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="BorderBrush" Value="#504584"/>
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource SurfaceHoverBrush}"/>
+                    <Setter Property="BorderBrush" Value="#7564B4"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="28,24,28,20">
+    <Grid Margin="20,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Grid Grid.Row="0" Margin="0,0,0,18">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="40" Height="40" CornerRadius="10" Margin="0,0,14,0"
-                        Background="{StaticResource BrandGradient}">
-                    <Image Source="app.ico" Width="28" Height="28"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="WaveSync Enhanced" FontSize="22" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock Text="One Sound. Every Speaker." FontSize="12"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
-                </StackPanel>
+        <DockPanel Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Name="MixerBtn" Content="Mixer" Click="OnShowMixer" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                <Button Name="SettingsBtn" Content="Settings &amp; diagnostics" Click="OnShowSettings" Style="{StaticResource GhostButton}"/>
             </StackPanel>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                <Button Name="RefreshBtn" Content="Refresh devices" Click="OnRefreshClick" Style="{StaticResource GhostButton}"/>
+            <Border Width="38" Height="38" CornerRadius="10" Margin="0,0,12,0" Background="{StaticResource BrandGradient}">
+                <Image Source="app.ico" Width="28" Height="28"/>
+            </Border>
+            <StackPanel>
+                <TextBlock Text="WaveSync Enhanced" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock Name="VersionText" Text="Preview" Style="{StaticResource Caption}"/>
             </StackPanel>
-        </Grid>
-
-        <!-- Status -->
-        <Border Grid.Row="1" Background="#12162A" BorderBrush="#2A3150" BorderThickness="1"
-                CornerRadius="10" Padding="14,11" Margin="0,0,0,16">
-            <StackPanel Orientation="Horizontal">
-                <Ellipse Name="StatusDot" Width="8" Height="8"
-                         Fill="#3E92E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                <TextBlock Name="StatusText" Text="Select devices, then start."
-                           FontSize="12" Foreground="{StaticResource MutedBrush}"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
-        </Border>
-
-        <!-- Profiles and device list -->
-        <DockPanel Grid.Row="2" Margin="0,0,0,18">
-            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <WrapPanel>
-                    <ComboBox Name="ProfileBox" Width="190" IsEditable="True" Margin="0,0,8,0" AutomationProperties.Name="Profile name"/>
-                    <Button Content="Save" Click="OnSaveProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                    <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                    <Button Content="Delete" Click="OnDeleteProfile" Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
-                    <Button Content="Startup settings…" Click="OnStartupSettings" Style="{StaticResource GhostButton}"/>
-                </WrapPanel>
-                <WrapPanel Margin="0,7,0,0">
-                    <Button Content="Unlock default speaker DSP…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
-                    <Button Content="AutoSync diagnostics…" Click="OnMicrophoneCheck" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
-                    <Button Name="UndoTrialBtn" Content="Undo AutoSync" Click="OnUndoTrial" IsEnabled="False" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
-                    <TextBlock Name="RoutingText" Text="Direct mode" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                </WrapPanel>
-                <CheckBox Name="DriftBox" Content="Experimental queue stabilization (this playback session)" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Small bounded stream-rate corrections for WaveSync outputs. Stop playback to disable. Not acoustic calibration."/>
-                <TextBlock Text="Profiles restore enabled/disabled physical speakers and all WaveSync enhancements. Managed routing allows any speaker combination." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
-            </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl Name="DevicesList">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Background="#12162A" BorderBrush="#2A3150" BorderThickness="1"
-                                CornerRadius="10" Padding="16,13" Margin="0,0,0,10">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Style.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="BorderBrush" Value="#4A3A7A"/>
-                                            <Setter Property="Background" Value="#181D35"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="230"/>
-                                </Grid.ColumnDefinitions>
-
-                                <CheckBox Grid.Column="0"
-                                          IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}"
-                                          Style="{StaticResource QuietCheckBox}"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,14,0"
-                                          Click="OnDeviceSelectionChanged"/>
-
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextBrush}"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding RoleLabel}" FontSize="11"
-                                               Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
-                                    <TextBlock Text="{Binding QueueHealth}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" ToolTip="Approximate software buffer health, not acoustic latency or clock rate. Trend resets on delay changes, dropouts or renderer replacement."/>
-                                </StackPanel>
-
-                                <Border Grid.Column="2" CornerRadius="8" Padding="8,3" Margin="0,0,14,0"
-                                        VerticalAlignment="Center"
-                                        Background="{Binding BadgeBackground}">
-                                    <TextBlock Text="{Binding BadgeText}" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{Binding BadgeForeground}"/>
-                                </Border>
-
-                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                                    <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="42"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="36"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Vol" FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                   VerticalAlignment="Center"/>
-                                        <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
-                                                Minimum="0" Maximum="100"
-                                                IsEnabled="{Binding CanAdjustVolume}" ToolTip="{Binding VolumeHint}" Value="{Binding VolumePercent}"
-                                                ValueChanged="OnVolumeChanged" Margin="0,0,6,0"/>
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding VolumePercent, StringFormat={}{0:0}}"
-                                                   FontSize="11" Foreground="#9B6CFF"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="42"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="36"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding DelayLabel}" FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                   VerticalAlignment="Center"/>
-                                        <Slider Grid.Column="1" Style="{StaticResource QuietSlider}"
-                                                Minimum="0" Maximum="500"
-                                                IsEnabled="{Binding IsSecondary}" ToolTip="Default playback is not delayed by WaveSync." Value="{Binding DelayMs}"
-                                                ValueChanged="OnDelayChanged" Margin="0,0,6,0"/>
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding DelayDisplay}"
-                                                   FontSize="11" Foreground="#3E92E6"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="52"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="48"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Bass cut" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                        <Slider Grid.Column="1" Style="{StaticResource QuietSlider}" Minimum="0" Maximum="500" TickFrequency="25" IsSnapToTickEnabled="True" IsEnabled="{Binding IsSecondary}" ToolTip="High-pass filter: 0 is bypass. Start around 100–150 Hz for small speakers." Value="{Binding HighPassHz, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding HighPassDisplay}" FontSize="11" Foreground="#9B6CFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <Expander Header="Tone EQ" IsEnabled="{Binding IsSecondary}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,8,0,0">
-                                        <StackPanel>
-                                            <CheckBox Content="Enable EQ / A-B" IsChecked="{Binding EqEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0"/>
-                                            <Grid Margin="0,5,0,0">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Bass 120 Hz" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Tag="Bass" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding BassDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding BassDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
-                                            </Grid>
-                                            <Grid Margin="0,5,0,0">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Mid 1 kHz" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Tag="Mid" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding MidDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding MidDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
-                                            </Grid>
-                                            <Grid Margin="0,5,0,0">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
-                                                <TextBlock Text="Treble 6 kHz*" FontSize="10" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Tag="Treble" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}" Value="{Binding TrebleDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding TrebleDb, StringFormat={}{0:+0;-0;0} dB}" FontSize="10" Foreground="#9B6CFF" HorizontalAlignment="Right"/>
-                                            </Grid>
-                                            <TextBlock Text="Auto headroom · *treble center lower at low sample rates" FontSize="10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Expander>
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="Dynamics" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                        <ComboBox Grid.Column="1" IsEnabled="{Binding IsSecondary}" SelectedIndex="{Binding DynamicsMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectionChanged="OnDynamicsChanged" ToolTip="Gentle or Night compression reduces peaks without boosting quiet audio. Off is bypass.">
-                                            <ComboBoxItem Content="Off"/>
-                                            <ComboBoxItem Content="Gentle"/>
-                                            <ComboBoxItem Content="Night"/>
-                                        </ComboBox>
-                                    </Grid>
-                                    <CheckBox Content="Smart loudness" IsChecked="{Binding Leveling, Mode=OneWay}" IsEnabled="{Binding IsSecondary}" Click="OnLevelingChanged" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Slow RMS leveling reduces loud sustained audio, never boosts quiet sounds. Off is bypass."/>
-                                    <CheckBox Content="Clip guard" IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSecondary}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,6,0,0" ToolTip="Optional digital full-scale clamp, not physical speaker protection."/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
         </DockPanel>
 
-        <!-- Action -->
-        <Button Grid.Row="3" Name="ActionBtn" Click="OnActionClick"
-                Style="{StaticResource PrimaryButton}"
-                Background="{StaticResource ActionGradient}"
-                Margin="0,0,0,12">
-            <TextBlock Name="ActionBtnText" Text="Start multi-output"/>
-        </Button>
-        <!-- Hidden legacy name kept for code-behind compatibility -->
-        <TextBlock Name="ActionBtnIcon" Visibility="Collapsed"/>
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,0,0,12">
+            <DockPanel>
+                <TextBlock Text="Profile" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button Content="Load" Click="OnLoadProfile" Style="{StaticResource GhostButton}" Margin="8,0,0,0"/>
+                    <Button Content="Save" Click="OnSaveProfile" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
+                    <Button Content="Manage…" Click="OnShowSettings" Style="{StaticResource GhostButton}" Margin="6,0,0,0" ToolTip="Profile management and startup settings"/>
+                </StackPanel>
+                <ComboBox Name="ProfileBox" IsEditable="True" VerticalContentAlignment="Center" MaxDropDownHeight="240"
+                          AutomationProperties.Name="Profile name" ToolTip="Choose a saved profile and click Load, or type a name and click Save."/>
+            </DockPanel>
+        </Border>
 
-        <!-- Footer -->
-        <TextBlock Grid.Row="4" Name="TelemetryText" Text="Idle"
-                   FontSize="11" Foreground="#5A6280"/>
+        <ScrollViewer Grid.Row="2" Name="MixerScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <DockPanel Margin="0,0,6,9">
+                    <Button DockPanel.Dock="Right" Name="RefreshBtn" Content="Refresh devices" Click="OnRefreshClick" Style="{StaticResource GhostButton}"/>
+                    <CheckBox DockPanel.Dock="Right" Name="ShowInactiveBox" Content="Show inactive" IsChecked="False"
+                              Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,12,0"
+                              Click="OnShowInactive" ToolTip="Show all available Windows playback devices"/>
+                    <TextBlock Text="Speakers" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <TextBlock Name="RoutingText" Text="Direct mode" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
+                </DockPanel>
+                <Border Name="RoutingNotice" Visibility="Collapsed" Style="{StaticResource Panel}" Background="#271F20"
+                        BorderBrush="#876338" Margin="0,0,6,8">
+                    <StackPanel>
+                        <TextBlock Name="RoutingExplanation" Foreground="#FFE2AC" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Name="IncludeDefaultBtn" Content="Include default for this session" Click="OnIncludeDefault"
+                                    Style="{StaticResource GhostButton}" Margin="0,0,8,0"
+                                    ToolTip="Keep the current Windows output. The saved profile changes only if you save it."/>
+                            <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}"
+                                    ToolTip="Set up a managed source to exclude this speaker."/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <ItemsControl Name="DevicesList" HorizontalContentAlignment="Stretch">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Speaker}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding IsSecondary}" AutomationProperties.Name="{Binding DisplayName}"
+                                                  Style="{StaticResource QuietCheckBox}" VerticalAlignment="Center"
+                                                  Margin="0,0,12,0" Click="OnDeviceSelectionChanged"/>
+                                        <Button DockPanel.Dock="Right" Content="Rename" Margin="8,0,0,0"
+                                                Visibility="{Binding IsPhysical, Converter={StaticResource VisibleIf}}" Style="{StaticResource GhostButton}"
+                                                Padding="7,3" Click="OnRenameSpeaker" ToolTip="Set a local display name for this speaker"/>
+                                        <Border DockPanel.Dock="Right" CornerRadius="6" Padding="9,4" Margin="10,0,0,0"
+                                                VerticalAlignment="Center" Background="{Binding BadgeBackground}">
+                                            <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeForeground}" FontWeight="SemiBold" FontSize="12"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding RoleLabel}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Grid Margin="0,6,0,0" Visibility="{Binding ShowMixerControls, Converter={StaticResource VisibleIf}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <DockPanel>
+                                            <TextBlock Text="Volume" Style="{StaticResource Caption}" Width="56"/>
+                                            <TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right" Style="{StaticResource Reading}"
+                                                       Text="{Binding VolumeDisplay}"/>
+                                            <Slider Style="{StaticResource QuietSlider}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5"
+                                                    AutomationProperties.Name="Volume (%)" IsEnabled="{Binding CanAdjustVolume}" ToolTip="{Binding VolumeHint}"
+                                                    Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ValueChanged="OnVolumeChanged"/>
+                                        </DockPanel>
+                                        <DockPanel Grid.Column="1" Width="240" Margin="22,0,0,0" Visibility="{Binding IsSecondary, Converter={StaticResource VisibleIf}}">
+                                            <TextBlock Text="Delay" Style="{StaticResource Caption}" Width="44"/>
+                                            <TextBlock DockPanel.Dock="Right" Width="54" TextAlignment="Right" Style="{StaticResource Reading}" Text="{Binding DelayDisplay}"/>
+                                            <Slider Style="{StaticResource QuietSlider}" Minimum="0" Maximum="500" SmallChange="1" LargeChange="10"
+                                                    AutomationProperties.Name="Delay (ms)" ToolTip="Delay this output by up to 500 milliseconds."
+                                                    Value="{Binding DelayMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DockPanel>
+                                    </Grid>
+
+                                    <Expander Margin="0,5,0,0" Foreground="#D5CBFF" HorizontalContentAlignment="Stretch"
+                                              Visibility="{Binding IsSecondary, Converter={StaticResource VisibleIf}}"
+                                              IsExpanded="{Binding ControlsExpanded, Mode=TwoWay}" Header="{Binding SoundSummary}">
+                                        <StackPanel Margin="2,8,2,2">
+                                            <DockPanel>
+                                                <ComboBox DockPanel.Dock="Right" Width="98" MinHeight="26" VerticalContentAlignment="Center"
+                                                          AutomationProperties.Name="Dynamics" SelectedIndex="{Binding DynamicsMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Gentle and Night reduce loud peaks without boosting quiet audio.">
+                                                    <ComboBoxItem Content="Off"/>
+                                                    <ComboBoxItem Content="Gentle"/>
+                                                    <ComboBoxItem Content="Night"/>
+                                                </ComboBox>
+                                                <TextBlock DockPanel.Dock="Right" Text="Dynamics" Margin="20,0,10,0" Style="{StaticResource Caption}"/>
+                                                <TextBlock Text="Bass cut" Width="92" Style="{StaticResource Caption}"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding HighPassDisplay}" Style="{StaticResource Reading}" TextAlignment="Right" Width="60"/>
+                                                <Slider Minimum="0" Maximum="500" TickFrequency="25" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}"
+                                                        AutomationProperties.Name="Bass cut (Hz)" ToolTip="High-pass filter. Set to 0 for bypass."
+                                                        Value="{Binding HighPassHz, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DockPanel>
+                                            <WrapPanel Margin="0,10,0,6">
+                                                <CheckBox Content="Tone EQ" Foreground="{StaticResource TextBrush}" Margin="0,0,24,0"
+                                                          IsChecked="{Binding EqEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <CheckBox Content="Smart loudness" Foreground="{StaticResource TextBrush}" Margin="0,0,24,0"
+                                                          IsChecked="{Binding Leveling, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Gradually reduces sustained loud audio without boosting quiet sounds."/>
+                                                <CheckBox Content="Clip guard" Foreground="{StaticResource TextBrush}"
+                                                          IsChecked="{Binding Protect, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Limits digital peaks to full scale."/>
+                                            </WrapPanel>
+                                            <DockPanel>
+                                                <TextBlock Width="92" Text="Bass 120 Hz" Style="{StaticResource Caption}"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="54" TextAlignment="Right" Style="{StaticResource Reading}"
+                                                           Text="{Binding BassDb, StringFormat={}{0:+0;-0;0} dB}"/>
+                                                <Slider Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}"
+                                                        AutomationProperties.Name="Bass (dB)" Value="{Binding BassDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <TextBlock Width="92" Text="Mid 1 kHz" Style="{StaticResource Caption}"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="54" TextAlignment="Right" Style="{StaticResource Reading}"
+                                                           Text="{Binding MidDb, StringFormat={}{0:+0;-0;0} dB}"/>
+                                                <Slider Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}"
+                                                        AutomationProperties.Name="Mid (dB)" Value="{Binding MidDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <TextBlock Width="92" Text="Treble 6 kHz" Style="{StaticResource Caption}"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="54" TextAlignment="Right" Style="{StaticResource Reading}"
+                                                           Text="{Binding TrebleDb, StringFormat={}{0:+0;-0;0} dB}"/>
+                                                <Slider Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource QuietSlider}"
+                                                        AutomationProperties.Name="Treble (dB)" Value="{Binding TrebleDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DockPanel>
+                                            <TextBlock Text="Enable Tone EQ to hear band changes. Treble adjusts for lower sample rates."
+                                                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Expander>
+                                    <TextBlock Text="{Binding PlaybackLabel}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               ToolTip="{Binding QueueHealth}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Margin" Value="0,6,0,0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PlaybackLabel}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="EmptySpeakersText" Visibility="Collapsed" Text="No speakers selected. Show inactive speakers to choose your outputs."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Row="2" Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+            <StackPanel>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <TextBlock Text="Profiles &amp; startup" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Content="Startup settings…" Click="OnStartupSettings" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Delete selected profile…" Click="OnDeleteProfile" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <TextBlock Text="Windows integration" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Name="OpenAppFolderBtn" Content="Open app folder" Click="OnOpenAppFolder" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="OpenDataFolderBtn" Content="Open profile folder" Click="OnOpenDataFolder" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="WindowsSoundBtn" Content="Windows sound" Click="OnWindowsSound" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Windows startup apps" Click="OnWindowsStartup" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button Name="StartShortcutBtn" Content="Create / update Start shortcut" Click="OnCreateStartShortcut" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="Remove shortcut" Click="OnRemoveStartShortcut" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <TextBlock Text="Refresh the Start shortcut after moving or updating the portable app." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <TextBlock Text="Speaker routing &amp; AutoSync" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Content="Speaker routing…" Click="OnManagedRouting" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Content="AutoSync diagnostics…" Click="OnMicrophoneCheck" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="UndoTrialBtn" Content="Undo AutoSync" Click="OnUndoTrial" IsEnabled="False" Style="{StaticResource GhostButton}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <CheckBox Name="DriftBox" Content="Stabilize output queues for this session (experimental)" Margin="0,6,0,2"
+                                  Foreground="{StaticResource MutedBrush}" ToolTip="Applies small rate corrections on supported outputs. Stop playback to reset."/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Copy report" Click="OnCopyDiagnostics" Style="{StaticResource GhostButton}"/>
+                            <TextBlock Text="Playback health" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="Starvation episodes count a queue running out of audio after playback begins. Pauses can trigger one episode. These are software metrics, not acoustic measurements."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Name="HealthText" Text="Start playback to view output health." TextWrapping="Wrap" Foreground="{StaticResource TextBrush}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,0,6,2">
+                    <StackPanel>
+                        <TextBlock Text="Application updates" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Name="UpdateBtn" Content="Check updates" Click="OnCheckUpdates" Style="{StaticResource GhostButton}" Margin="0,0,8,4"/>
+                            <Button Name="LocalUpdateBtn" Content="Install ZIP" Click="OnInstallLocalUpdate" Style="{StaticResource GhostButton}" Margin="0,0,0,4"
+                                    ToolTip="Install a trusted update with its SHA-256 checksum without GitHub"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="180"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                <Ellipse Name="StatusDot" Width="8" Height="8" Fill="#3E92E6" Margin="0,5,10,0" VerticalAlignment="Top"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="84">
+                    <StackPanel>
+                        <TextBlock Name="StatusText" Text="Select speakers to start." TextWrapping="Wrap"/>
+                        <TextBlock Name="TelemetryText" Text="Idle" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+            <Button Grid.Column="1" Name="ActionBtn" Click="OnActionClick" Style="{StaticResource PrimaryButton}" Background="{StaticResource ActionGradient}">
+                <TextBlock Name="ActionBtnText" Text="Start multi-output"/>
+            </Button>
+        </Grid>
     </Grid>
 </Window>

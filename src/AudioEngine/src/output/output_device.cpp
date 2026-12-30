@@ -215,9 +215,9 @@ void OutputDevice::stop() {
         render_event_ = nullptr;
     }
 
-    if (buffer_) {
-        buffer_->reset();
-    }
+    // A capture callback can still own an older output snapshot. Its
+    // final write must not race a reset. start() resets before use and
+    // destruction reclaims storage after the last snapshot goes away.
 }
 
 HRESULT OutputDevice::set_rate_ppm(int32_t ppm) {
@@ -297,16 +297,21 @@ void OutputDevice::render_thread_func() {
 
         UINT32 padding = 0;
         HRESULT hr = audio_client_->GetCurrentPadding(&padding);
-        if (FAILED(hr)) continue;
+        if (hr == AUDCLNT_E_DEVICE_INVALIDATED) break;
+        if (FAILED(hr) || padding > buffer_frames_) continue;
 
         UINT32 frames_needed = buffer_frames_ - padding;
         if (frames_needed == 0) continue;
 
-        uint32_t frames_read = buffer_->read(read_buffer.data(), frames_needed);
-
         BYTE* render_data = nullptr;
         hr = render_client_->GetBuffer(frames_needed, &render_data);
+        if (hr == AUDCLNT_E_DEVICE_INVALIDATED) break;
         if (FAILED(hr)) continue;
+
+        ReadState read_state;
+        const auto frames_read = buffer_->read(read_buffer.data(), frames_needed, &read_state);
+        if (read_state == ReadState::Starved)
+            underruns_.fetch_add(1, std::memory_order_relaxed);
 
         if (frames_read == 0) {
             filter.reset();
@@ -314,7 +319,6 @@ void OutputDevice::render_thread_func() {
             dynamics.reset();
             // Keep the slow level estimate through short render underruns.
             render_client_->ReleaseBuffer(frames_needed, AUDCLNT_BUFFERFLAGS_SILENT);
-            underruns_.fetch_add(1, std::memory_order_relaxed);
             continue;
         }
 
@@ -367,7 +371,6 @@ void OutputDevice::render_thread_func() {
             if (frames_read < frames_needed) {
                 uint32_t remain_samples = (frames_needed - frames_read) * channels_;
                 std::memset(out + copy_samples, 0, remain_samples * sizeof(float));
-                underruns_.fetch_add(1, std::memory_order_relaxed);
             }
         } else if (bits_per_sample_ == 16) {
             int16_t* out = reinterpret_cast<int16_t*>(render_data);
@@ -382,7 +385,6 @@ void OutputDevice::render_thread_func() {
             if (frames_read < frames_needed) {
                 uint32_t remain_samples = (frames_needed - frames_read) * channels_;
                 std::memset(out + copy_samples, 0, remain_samples * sizeof(int16_t));
-                underruns_.fetch_add(1, std::memory_order_relaxed);
             }
         } else {
             std::memset(render_data, 0, frames_needed * channels_ * (bits_per_sample_ / 8));
@@ -395,6 +397,7 @@ void OutputDevice::render_thread_func() {
         AvRevertMmThreadCharacteristics(avrt_handle);
     }
 
+    running_.store(false, std::memory_order_release);
     CoUninitialize();
 }
 

@@ -28,6 +28,10 @@ internal static class ProfileSelection
     internal static ProfileDevice[] Snapshot(IEnumerable<ProfileDevice> visible)
         => visible.Where(d => !RoutingSetup.IsCableInput(d.Name)).ToArray();
 
+    internal static bool CanIncludeDirect(string shownId, string currentId, bool isDefault, bool virtualSource, bool requested)
+        => !string.IsNullOrWhiteSpace(shownId) && string.Equals(shownId, currentId, StringComparison.OrdinalIgnoreCase)
+           && DirectConflict(isDefault, virtualSource, requested);
+
     internal static bool DirectConflict(bool isDefault, bool virtualSource, bool requested)
         => isDefault && !virtualSource && !requested;
 }

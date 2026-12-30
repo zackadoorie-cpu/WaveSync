@@ -143,6 +143,13 @@ try
     var directMemory = ProfileSelection.Remember(offBt with { Selected=true,Volume=70,Delay=0 },offBt,true,false);
     Check(directMemory==offBt,"direct refresh preserves requested off and managed settings");
     Check(!ProfileSelection.Requested(directMemory,false,false,true,false),"managed transition keeps excluded Lenovo off");
+    Check(ProfileSelection.CanIncludeDirect("BT", "bt", true, false, false), "manual include of direct Lenovo");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "hdmi", true, false, false), "default changed during review");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "bt", true, true, false), "cannot include a cable");
+    Check(!ProfileSelection.CanIncludeDirect("bt", "bt", false, false, false), "requires current default");
+    var included = ProfileSelection.Remember(offBt with { Selected=true,Volume=70,Delay=0 },directMemory,true,true);
+    Check(included.Selected && !offBt.Selected && included.Volume == offBt.Volume && included.Delay == offBt.Delay,
+        "session choice leaves saved selection, gain and delay intact");
     var savedNow = ProfileSelection.Snapshot([onlyUsb,offBt,new("cable","CABLE Input (VB-Audio Virtual Cable)",true,100,0)]);
     Check(savedNow.SequenceEqual(new[]{onlyUsb,offBt}),"virtual source excluded from snapshot");
     store.Save(new("Lenovo only",[onlyUsb with { Selected=false },offBt with { Selected=true, EqEnabled=false,Protect=false,DynamicsMode=0,Leveling=false,HighPassHz=0 }]));
@@ -205,6 +212,60 @@ try
     Check(decision.Ppm==-25,"shrinking queue slows down");
     Check(shrink.Add(new(16000,3,48000,2400,48000,0,0,0)).Ppm==0,"renderer replacement resets");
     Check(shrink.Add(new(20000,3,48000,2400,48000,0,0,0)).Ppm==0,"sampling gap resets");
+    string releaseJson=System.Text.Json.JsonSerializer.Serialize(new[]{new{draft=false,tag_name="v1.2.0-preview.9",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip.sha256",size=66L}}},new{draft=false,tag_name="v1.2.0-preview.25",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip.sha256",size=66L}}}});
+    Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.8")?.Version=="1.2.0-preview.25","numeric latest release selection");
+    Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.25")==null,"current version not offered");
+    var offlineZip=Path.Combine(root,"WaveSyncEnhanced-1.2.0-preview.26-win-x64.zip");
+    using(var z=System.IO.Compression.ZipFile.Open(offlineZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        foreach(var name in new[]{"WaveSyncEnhanced.exe","WaveSyncEngine.dll"})
+        {using var writer=new StreamWriter(z.CreateEntry(name).Open());writer.Write("synthetic test file");}
+    }
+    var offlineHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(offlineZip)));
+    var installRoot=Path.Combine(root,"offline-versions");
+    var offlineExe=ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.25",installRoot).GetAwaiter().GetResult();
+    Check(File.Exists(offlineExe)&&File.Exists(Path.Combine(Path.GetDirectoryName(offlineExe)!,"WaveSyncEngine.dll")),"offline package staged with both files");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
+    Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
+    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
+    var aliasPath = Path.Combine(root,"aliases.json");
+    var aliases = new SpeakerAliases(aliasPath);
+    Check(aliases.Load().Count == 0,"empty speaker aliases");
+    aliases.Save("usb","Desk speakers");
+    aliases.Save("bt","Lenovo C02");
+    Check(aliases.Load()["USB"] == "Desk speakers" && aliases.Load()["bt"] == "Lenovo C02","speaker names persist by endpoint ID");
+    aliases.Save("usb",null);
+    Check(!aliases.Load().ContainsKey("usb") && aliases.Load().Count == 1,"restore Windows name");
+    Reject(() => aliases.Save("bt","bad\nname"));
+    Check(aliases.Load()["bt"] == "Lenovo C02","invalid alias leaves file intact");
+    File.WriteAllText(aliasPath,"{broken");
+    try { aliases.Save("bt","New"); throw new Exception("Corruption overwritten"); }
+    catch (System.Text.Json.JsonException) { }
+    Check(File.ReadAllText(aliasPath) == "{broken","corrupt alias file preserved");
+
+    var stressStore = new ProfileStore(Path.Combine(root, "stress.json"));
+    for (int i = 0; i < 1000; i++)
+    {
+        var endpoints = Enumerable.Range(0, 32).Select(j => filtered with {
+            Id = $"speaker-{j}", Selected = (i+j)%2 == 0, Volume = (i+j)%101,
+            Delay = (i+11*j)%501, DynamicsMode = i%3, BassDb = j%13-6,
+            EqEnabled = i%3 == 1, Leveling = i%4 == 2
+        }).ToArray();
+        stressStore.Save(new("Desk", endpoints));
+        Check(stressStore.Load().Single().Devices.SequenceEqual(endpoints), "32-speaker profile churn");
+    }
+    var longSession = new DriftController();
+    var history = new QueueTrend();
+    for (int i = 0; i < 172800; ++i)
+    {
+        var sample = new QueueReading(500L*i, 1+(ulong)i/7200, 48000, (uint)(2400+i%1600),
+            48000, 0, (ulong)i/3600, 0);
+        var control = longSession.Add(sample);
+        Check(history.Add(sample) != null && Math.Abs(control.Ppm) <= DriftController.Limit, "24h controller bounds");
+        if (i%3600 == 0) Check(control.Ppm == 0, "reset on simulated fault");
+    }
+    Console.WriteLine("Passed 1,000 profile rewrites and 24 simulated hours of queue telemetry.");
     Console.WriteLine("Profile store, DSP, routing setup and update version checks passed.");
 }
 finally { Directory.Delete(root, true); }
+
