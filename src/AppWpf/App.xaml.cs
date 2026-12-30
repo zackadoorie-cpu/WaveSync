@@ -45,6 +45,16 @@ public partial class App : System.Windows.Application
             MainWindow=window;
             if(!minimized)window.Show();
             if(startup)window.RestoreStartupProfile();
+            // The old instance has released playback and this window opened successfully.
+            if (e.Args is ["--update-launch", var previousExe])
+            {
+                try { WindowsStartup.RetargetAfterUpdate(previousExe, WindowsStartup.CurrentExe); }
+                catch (Exception migrationError)
+                {
+                    MessageBox.Show(window, $"Reapply Windows startup settings. {migrationError.Message}",
+                        "Startup settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
         }
         catch(Exception ex)
         {

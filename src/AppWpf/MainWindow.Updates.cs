@@ -63,16 +63,13 @@ public partial class MainWindow
 
     private void CompleteUpdate(string exe)
     {
-            if (MessageBox.Show("Update downloaded and checksum verified. Stop multi-output and launch the new version now? Choose No to open its folder instead.", "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        try
+        {
+            if (MessageBox.Show("Update staged and checksum verified. Stop multi-output and launch the new version now? Choose No to open its folder instead.", "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
-                if (_service.IsRunning) { _service.Stop(); SetIdleUi("Stopped for update."); }
                 var launch=new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! };
                 launch.ArgumentList.Add("--update-launch");
-                try { WindowsStartup.RetargetAfterUpdate(exe); }
-                catch(Exception ex)
-                {
-                    MessageBox.Show($"The update is verified, but its startup entry could not be migrated: {ex.Message}. Open Startup settings in the new version and apply again.","Startup settings",MessageBoxButton.OK,MessageBoxImage.Warning);
-                }
+                launch.ArgumentList.Add(WindowsStartup.CurrentExe);
                 using var process=System.Diagnostics.Process.Start(launch) ?? throw new InvalidOperationException("Could not launch update.");
                 ExitApplication();
             }
@@ -80,7 +77,13 @@ public partial class MainWindow
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(exe)!) { UseShellExecute = true });
             }
-
+        }
+        catch (Exception error)
+        {
+            StatusText.Text = "Update verified. Could not complete the handoff.";
+            MessageBox.Show(this, $"{StatusText.Text}\n{error.Message}\n\nVerified file: {exe}",
+                "Open update", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async void OnInstallLocalUpdate(object sender,RoutedEventArgs e)

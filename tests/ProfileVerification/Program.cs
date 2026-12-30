@@ -215,19 +215,40 @@ try
     string releaseJson=System.Text.Json.JsonSerializer.Serialize(new[]{new{draft=false,tag_name="v1.2.0-preview.9",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.9-win-x64.zip.sha256",size=66L}}},new{draft=false,tag_name="v1.2.0-preview.25",assets=new[]{new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip",size=100L},new{name="WaveSyncEnhanced-1.2.0-preview.25-win-x64.zip.sha256",size=66L}}}});
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.8")?.Version=="1.2.0-preview.25","numeric latest release selection");
     Check(ReleaseUpdater.SelectRelease(releaseJson,"1.2.0-preview.25")==null,"current version not offered");
-    var offlineZip=Path.Combine(root,"WaveSyncEnhanced-1.2.0-preview.26-win-x64.zip");
-    using(var z=System.IO.Compression.ZipFile.Open(offlineZip,System.IO.Compression.ZipArchiveMode.Create))
+    Reject(() => ReleaseUpdater.SelectRelease("""[{"draft":false,"tag_name":"v1.2.0-preview.26","assets":[]}]""", "1.2.0-preview.25"));
+    var fixture = typeof(ReleaseUpdater).Assembly.Location;
+    var fixtureVersion = ReleaseUpdater.CurrentVersion;
+    var offlineZip = Path.Combine(root, $"WaveSyncEnhanced-{fixtureVersion}-win-x64.zip");
+    using (var z = System.IO.Compression.ZipFile.Open(offlineZip, System.IO.Compression.ZipArchiveMode.Create))
     {
-        foreach(var name in new[]{"WaveSyncEnhanced.exe","WaveSyncEngine.dll"})
-        {using var writer=new StreamWriter(z.CreateEntry(name).Open());writer.Write("synthetic test file");}
+        using (var target = z.CreateEntry("WaveSyncEnhanced.exe").Open())
+        using (var source = File.OpenRead(fixture)) source.CopyTo(target);
+        z.CreateEntry("WaveSyncEngine.dll");
     }
-    var offlineHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(offlineZip)));
-    var installRoot=Path.Combine(root,"offline-versions");
-    var offlineExe=ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.25",installRoot).GetAwaiter().GetResult();
-    Check(File.Exists(offlineExe)&&File.Exists(Path.Combine(Path.GetDirectoryName(offlineExe)!,"WaveSyncEngine.dll")),"offline package staged with both files");
-    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,new string('0',64),"1.2.0-preview.25",installRoot).GetAwaiter().GetResult());
-    Check(Directory.GetDirectories(installRoot).Length==1,"bad checksum cleaned up without removing previous install");
-    Reject(()=>ReleaseUpdater.StageLocalAsync(offlineZip,offlineHash,"1.2.0-preview.26",installRoot).GetAwaiter().GetResult());
+    var offlineHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(offlineZip)));
+    var installRoot = Path.Combine(root, "offline-versions");
+    string Stage(string zip, string hash, string current = "0.0.0") =>
+        ReleaseUpdater.StageLocalAsync(zip, hash, current, installRoot).GetAwaiter().GetResult();
+    var offlineExe = Stage(offlineZip, offlineHash);
+    Check(File.Exists(offlineExe) && File.Exists(Path.Combine(Path.GetDirectoryName(offlineExe)!, "WaveSyncEngine.dll")), "offline staging");
+    Reject(() => Stage(offlineZip, new string('0',64)));
+    Reject(() => Stage(offlineZip, offlineHash, fixtureVersion));
+    var renamed = Path.Combine(root, "WaveSyncEnhanced-99.0.0-win-x64.zip");
+    File.Copy(offlineZip, renamed);
+    Reject(() => Stage(renamed, offlineHash));
+    var handler = new StalledDownload();
+    using (var client = new HttpClient(handler))
+    {
+        var release = new UpdateRelease("v1.0.0", "1.0.0", "test.zip", "test.zip.sha256");
+        try
+        {
+            ReleaseUpdater.DownloadAsync(release, client, installRoot, TimeSpan.FromSeconds(1))
+                .WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            throw new Exception("Stalled ZIP accepted.");
+        }
+        catch (OperationCanceledException) { Check(handler.Body.Started, "deadline reached after headers"); }
+    }
+    Check(Directory.GetDirectories(installRoot).Length == 1 && File.Exists(offlineExe), "failure preserves previous install");
     var aliasPath = Path.Combine(root,"aliases.json");
     var aliases = new SpeakerAliases(aliasPath);
     Check(aliases.Load().Count == 0,"empty speaker aliases");
@@ -269,3 +290,25 @@ try
 }
 finally { Directory.Delete(root, true); }
 
+
+sealed class StalledDownload : HttpMessageHandler
+{
+    public readonly StalledBody Body = new();
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = request.RequestUri!.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal)
+                ? new StringContent(new string('0', 64)) : new StreamContent(Body)
+        });
+}
+
+sealed class StalledBody : MemoryStream
+{
+    public bool Started { get; private set; }
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        Started = true;
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return 0;
+    }
+}
